@@ -56,8 +56,8 @@ function openModalService({ service, onSaved }) {
         const fd = new FormData(form);
         const payload = { name: fd.get('name'), duration_minutes: Number(fd.get('duration_minutes')), price: Number(fd.get('price')), description: fd.get('description') || null, active: true };
         try {
-          if (isEdit) await sb.from('services').update(payload);
-          else await sb.from('services').insert(payload);
+        if (isEdit) await sb.from('services').eq('id', service.id).update(payload);
+        else await sb.from('services').insert(payload);
           toastSuccess(isEdit ? 'Serviço atualizado.' : 'Serviço cadastrado.');
           modal.close(); onSaved?.();
         } catch (e) { toastError(e.message || 'Falha ao salvar.'); }

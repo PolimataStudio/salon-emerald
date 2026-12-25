@@ -60,7 +60,7 @@ function openClientModal({ client, onSaved }) {
           birth_date: fd.get('birth_date') || null, notes: fd.get('notes') || null,
         };
         try {
-          if (isEdit) await sb.from('clients').update(payload);
+          if (isEdit) await sb.from('clients').eq('id', client.id).update(payload);
           else await sb.from('clients').insert(payload);
           toastSuccess(isEdit ? 'Cliente atualizado.' : 'Cliente cadastrado.');
           modal.close(); onSaved?.();
