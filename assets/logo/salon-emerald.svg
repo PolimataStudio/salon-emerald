@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Salão Emerald">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1E8E63"/>
+      <stop offset="1" stop-color="#0E6B46"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#g)"/>
+  <path d="M32 12c-7 6-11 12-11 19 0 6 4 11 11 11s11-5 11-11c0-7-4-13-11-19z" fill="#FAF7F2" opacity="0.95"/>
+  <path d="M24 40c3 4 7 6 11 6" stroke="#D9A7A0" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <circle cx="44" cy="22" r="3" fill="#D9A7A0"/>
+</svg>

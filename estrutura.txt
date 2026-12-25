@@ -1,0 +1,38 @@
+salon-emerald/
+├── index.html
+├── manifest.webmanifest
+├── sw.js
+├── .env.example
+├── .gitignore
+├── README.md
+├── ASSET_CREDITS.md
+├── css/
+│   ├── tokens.css
+│   ├── global.css
+│   ├── components.css
+│   └── layouts.css
+├── js/
+│   ├── config.js
+│   ├── app.js
+│   ├── router.js
+│   ├── core/{supabase.js,auth.js,store.js,permissions.js}
+│   ├── utils/{format.js,date.js,validation.js,dom.js}
+│   ├── services/{booking.js,clients.js,catalog.js,professionals.js,orders.js,cash.js,commissions.js}
+│   ├── components/{toast.js,modal.js,drawer.js,table.js,form.js,empty.js,skeleton.js}
+│   └── pages/
+│       ├── public/{home.js,plans.js,login.js,signup.js,recover.js,legal.js,booking.js}
+│       └── admin/{dashboard.js,agenda.js,clients.js,professionals.js,services.js,orders.js,cash.js,commissions.js,reports.js,settings.js,onboarding.js}
+├── assets/
+│   ├── logo/salon-emerald.svg
+│   ├── icons/  (SVG inline via sprite)
+│   └── media/  (referências Unsplash/Pexels)
+└── supabase/
+    ├── migrations/
+    │   ├── 001_extensions.sql
+    │   ├── 002_core.sql
+    │   ├── 003_catalog.sql
+    │   ├── 004_booking.sql
+    │   ├── 005_orders.sql
+    │   ├── 006_rls.sql
+    │   └── 007_rpc.sql
+    └── tests/rls.sql
