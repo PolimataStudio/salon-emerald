@@ -2,6 +2,7 @@ import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
 import { slugify } from '../../utils/validation.js';
+import { publicBookingUrl } from '../../utils/url.js';
 
 const STEPS = ['Negócio','Horários','Serviços','Equipe','Link'];
 
@@ -89,7 +90,7 @@ export function renderOnboarding(root, { user }) {
   }
   function stepLink() {
     const slug = state.data.slug || 'seu-salao';
-    const url = `${location.origin}/#/agendar/${slug}`;
+    const url = publicBookingUrl(slug);
     return h('div', {},
       h('h2', { style:{ marginBottom:'var(--s-4)' } }, 'Tudo pronto'),
       h('p', {}, 'Seu link público de agendamento é:'),

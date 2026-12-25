@@ -3,6 +3,7 @@ import { getSupabase } from '../../core/supabase.js';
 import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
 import { slugify } from '../../utils/validation.js';
+import { publicBookingUrl } from '../../utils/url.js';
 
 export async function renderSettings(root, { user }) {
   const app = root || document.getElementById('app');
@@ -12,7 +13,7 @@ export async function renderSettings(root, { user }) {
   if (!tenant) { location.hash = '#/app/onboarding'; return; }
 
   const settings = tenant.settings || {};
-  const bookingUrl = `${location.origin}/#/agendar/${tenant.slug}`;
+  const bookingUrl = publicBookingUrl(tenant.slug);
 
   const form = h('form', { class: 'form' },
     h('div', { class: 'field' }, h('label', { class: 'field__label' }, 'Nome do salão'), h('input', { class: 'input', name: 'name', value: tenant.name, required: true })),

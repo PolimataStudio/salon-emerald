@@ -4,6 +4,7 @@ import { currency } from '../../utils/format.js';
 import { emptyState } from '../../components/empty.js';
 import { appShell } from './_shell.js';
 import { toastSuccess } from '../../components/toast.js';
+import { publicBookingUrl } from '../../utils/url.js';
 
 export async function renderDashboard(root, { user }) {
   const app = root || document.getElementById('app');
@@ -23,7 +24,7 @@ export async function renderDashboard(root, { user }) {
   const revenue = (orders || []).filter(o => o.status === 'closed').reduce((s,o) => s + Number(o.total || 0), 0);
   const ticket = (orders || []).length ? revenue / orders.length : 0;
 
-  const bookingUrl = `${location.origin}/#/agendar/${tenant.slug}`;
+  const bookingUrl = publicBookingUrl(tenant.slug);
 
   const linkCard = h('div', { class:'card', style:{ marginBottom:'var(--s-5)' } },
     h('div', { style:{ fontSize:'var(--fs-sm)', fontWeight:600, color:'var(--salon-muted)', marginBottom:'var(--s-2)' } }, 'SEU LINK PÚBLICO DE AGENDAMENTO'),
