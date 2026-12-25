@@ -1,4 +1,4 @@
-const CACHE = 'emerald-v2'; // bumped: força atualização do cache antigo
+const CACHE = 'emerald-v3'; // bump: força atualização após correções da Etapa 1
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,7 @@ const ASSETS = [
   './js/app.js',
   './js/router.js',
   './js/config.js',
+  './js/utils/url.js',
 ];
 
 self.addEventListener('install', e => {
@@ -29,8 +30,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/') || url.hostname.includes('supabase')) return;
   if (e.request.method !== 'GET') return;
+  // Nunca intercepta APIs nem configuração de runtime.
+  if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/') || url.hostname.includes('supabase')) return;
+  if (url.pathname.endsWith('/config.env.js')) return; // network-only: respeita rotação de credenciais públicas
   e.respondWith(
     caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
       if (resp.ok && url.origin === location.origin) {
