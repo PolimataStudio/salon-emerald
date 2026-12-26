@@ -10,29 +10,49 @@ import {
   parseVCard, parseCSV, parseManualContacts,
 } from '../../utils/contacts.js';
 
+// Estado de página preservado entre re-renders
+const pageState = {
+  selectionMode: false,
+  selectedIds: new Set(),
+};
+
 export async function renderClients(root, { user }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
 
-  const { data: allClients } = await sb.from('clients').select('*').limit(1000);
-  const clients = (allClients || []).filter(c => !c.deleted_at);
+  const { data: allClients, error: loadErr } = await sb.from('clients').select('*').limit(1000);
+  if (loadErr) {
+    mount(app, appShell({
+      active: 'clients', user, title: 'Clientes',
+      content: emptyState({
+        title: 'Não foi possível carregar clientes.',
+        text: loadErr.message || 'Verifique suas permissões.',
+      }),
+    }));
+    return;
+  }
 
-  const state = { selectionMode: false, selectedIds: new Set() };
+  const clients = (allClients || []).filter(c => !c.deleted_at);
+  // Limpa seleção de IDs que não existem mais
+  const validIds = new Set(clients.map(c => c.id));
+  Array.from(pageState.selectedIds).forEach(id => {
+    if (!validIds.has(id)) pageState.selectedIds.delete(id);
+  });
 
   function exitSelection() {
-    state.selectionMode = false;
-    state.selectedIds.clear();
+    pageState.selectionMode = false;
+    pageState.selectedIds.clear();
     renderClients(root, { user });
   }
 
   async function handleBatchRemove() {
-    if (!state.selectionMode) {
-      state.selectionMode = true;
-      state.selectedIds.clear();
+    if (!pageState.selectionMode) {
+      pageState.selectionMode = true;
+      pageState.selectedIds.clear();
       renderClients(root, { user });
       return;
     }
-    const ids = Array.from(state.selectedIds);
+    const ids = Array.from(pageState.selectedIds);
     if (!ids.length) {
       toastError('Selecione ao menos um cliente.');
       return;
@@ -69,7 +89,7 @@ export async function renderClients(root, { user }) {
   }
 
   const actionsBar = h('div', { class: 'batch-toolbar' },
-    state.selectionMode
+    pageState.selectionMode
       ? h('button', { class: 'btn btn--secondary btn--sm', onClick: exitSelection }, 'Cancelar')
       : h('button', {
           class: 'btn btn--secondary btn--sm',
@@ -80,14 +100,14 @@ export async function renderClients(root, { user }) {
         }, 'Importar contatos'),
     h('button', {
       class: 'btn btn--danger btn--sm',
-      disabled: state.selectionMode && state.selectedIds.size === 0,
+      disabled: pageState.selectionMode && pageState.selectedIds.size === 0,
       onClick: handleBatchRemove
-    }, state.selectionMode
-        ? (state.selectedIds.size ? `Remover (${state.selectedIds.size})` : 'Remover cliente')
+    }, pageState.selectionMode
+        ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover cliente')
         : 'Remover cliente'),
     h('button', {
       class: 'btn btn--primary btn--sm',
-      disabled: state.selectionMode,
+      disabled: pageState.selectionMode,
       onClick: () => openClientModal({ onSaved: () => renderClients(root, { user }) })
     }, 'Novo cliente')
   );
@@ -96,20 +116,20 @@ export async function renderClients(root, { user }) {
     ? h('div', { class: 'table-wrap' },
         h('table', { class: 'table' },
           h('thead', {}, h('tr', {},
-            state.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
+            pageState.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
             h('th', {}, 'Nome'), h('th', {}, 'Telefone'), h('th', {}, 'E-mail'), h('th', {}, 'Origem'), h('th', {}, '')
           )),
           h('tbody', {}, clients.map(c => {
-            const checked = state.selectedIds.has(c.id);
+            const checked = pageState.selectedIds.has(c.id);
             return h('tr', {},
-              state.selectionMode
+              pageState.selectionMode
                 ? h('td', { class: 'checkbox-cell' },
                     h('input', {
                       type: 'checkbox',
                       checked,
                       onChange: (e) => {
-                        if (e.target.checked) state.selectedIds.add(c.id);
-                        else state.selectedIds.delete(c.id);
+                        if (e.target.checked) pageState.selectedIds.add(c.id);
+                        else pageState.selectedIds.delete(c.id);
                         renderClients(root, { user });
                       }
                     })
@@ -120,7 +140,7 @@ export async function renderClients(root, { user }) {
               h('td', {}, c.email || '—'),
               h('td', {}, sourceLabel(c.source)),
               h('td', { class: 'col-actions' },
-                state.selectionMode ? null : h('button', {
+                pageState.selectionMode ? null : h('button', {
                   class: 'btn btn--tertiary btn--sm',
                   onClick: () => openClientModal({ client: c, onSaved: () => renderClients(root, { user }) })
                 }, 'Editar')
@@ -192,8 +212,7 @@ function openClientModal({ client, onSaved }) {
             toastSuccess(isEdit ? 'Cliente atualizado.' : 'Cliente cadastrado.');
             modal.close(); onSaved?.();
           } catch (e) {
-            const msg = e.message || 'Falha ao salvar.';
-            toastError(msg);
+            toastError(e.message || 'Falha ao salvar.');
           }
         }
       }
@@ -212,73 +231,23 @@ function openImportModal({ existingClients = [], onImported }) {
   let parsedContacts = [];
   let importSource = 'import_csv';
   const selectedIndexes = new Set();
+
   const previewEl = h('div', { class: 'import-list' });
   const summaryEl = h('div', { class: 'import-summary' });
 
-  const importBtn = h('button', {
-    class: 'btn btn--primary',
-    disabled: true,
-    onClick: async () => {
-      const toImport = Array.from(selectedIndexes)
-        .map(i => parsedContacts[i])
-        .filter(x => x && x.status === 'new');
-
-      if (!toImport.length) {
-        toastError('Selecione ao menos um contato novo para importar.');
-        return;
-      }
-
-      importBtn.classList.add('btn--loading');
-      let imported = 0;
-      try {
-        for (const item of toImport) {
-          const { error } = await sb.from('clients').insert({
-            name: item.name || 'Cliente',
-            phone: item.phone || null,
-            source: importSource,
-          });
-          if (error) {
-            if (imported === 0) throw new Error(error.message);
-            toastError(`Importados ${imported} contato(s). Interrompido em "${item.name || item.phone}": ${error.message}`);
-            break;
-          }
-          imported++;
-        }
-        if (imported > 0) {
-          try {
-            await sb.from('audit_logs').insert({
-              action: 'import_contacts',
-              entity: 'clients',
-              quantity: imported,
-              reason: importSource,
-              result: { imported, previewed: parsedContacts.length, source: importSource },
-            });
-          } catch (_) { /* auditoria não deve bloquear importação */ }
-          toastSuccess(`${imported} contato(s) importado(s).`);
-          modal.close();
-          onImported?.();
-        }
-      } catch (e) {
-        toastError(e.message || 'Falha ao importar contatos.');
-      } finally {
-        importBtn.classList.remove('btn--loading');
-      }
-    }
-  }, 'Importar selecionados');
-
-  function recalcSelection() {
+  function recalcSummary() {
+    const newCount = parsedContacts.filter(c => c.status === 'new').length;
+    const existingCount = parsedContacts.filter(c => c.status === 'exists').length;
     const selectedNew = Array.from(selectedIndexes)
       .map(i => parsedContacts[i])
-      .filter(x => x && x.status === 'new');
-    importBtn.disabled = selectedNew.length === 0;
-    importBtn.textContent = selectedNew.length
-      ? `Importar ${selectedNew.length} contato${selectedNew.length > 1 ? 's' : ''}`
-      : 'Importar selecionados';
+      .filter(x => x && x.status === 'new').length;
+    summaryEl.textContent = parsedContacts.length
+      ? `${newCount} novo(s) · ${existingCount} já cadastrado(s) · ${selectedNew} selecionado(s) para importar`
+      : '';
   }
 
   function buildPreview(rawList, source) {
     importSource = source;
-    const existingByNorm = existingByPhone;
     const seenBatch = new Set();
     const list = [];
     for (const raw of rawList || []) {
@@ -291,7 +260,7 @@ function openImportModal({ existingClients = [], onImported }) {
         seenBatch.add(norm);
       }
       let status = 'new';
-      if (norm && existingByNorm.has(norm)) status = 'exists';
+      if (norm && existingByPhone.has(norm)) status = 'exists';
       if (!name && !norm) status = 'invalid';
       list.push({
         name: name || (phone ? `Contato ${formatPhoneDisplay(phone)}` : ''),
@@ -309,8 +278,7 @@ function openImportModal({ existingClients = [], onImported }) {
     previewEl.innerHTML = '';
     if (!list.length) {
       previewEl.appendChild(h('p', { style: { color: 'var(--salon-muted)' } }, 'Nenhum contato válido encontrado.'));
-      summaryEl.textContent = '';
-      recalcSelection();
+      recalcSummary();
       return;
     }
 
@@ -323,7 +291,7 @@ function openImportModal({ existingClients = [], onImported }) {
         onChange: (e) => {
           if (e.target.checked) selectedIndexes.add(i);
           else selectedIndexes.delete(i);
-          recalcSelection();
+          recalcSummary();
         }
       });
       previewEl.appendChild(h('div', { class: `import-item ${isNew ? '' : 'is-exists'}` },
@@ -338,10 +306,51 @@ function openImportModal({ existingClients = [], onImported }) {
       ));
     });
 
-    const newCount = list.filter(c => c.status === 'new').length;
-    const existingCount = list.filter(c => c.status === 'exists').length;
-    summaryEl.textContent = `${newCount} novo(s) · ${existingCount} já cadastrado(s) · ${list.length} processado(s)`;
-    recalcSelection();
+    recalcSummary();
+  }
+
+  async function doImport() {
+    const toImport = Array.from(selectedIndexes)
+      .map(i => parsedContacts[i])
+      .filter(x => x && x.status === 'new');
+
+    if (!toImport.length) {
+      toastError('Selecione ao menos um contato novo para importar.');
+      return;
+    }
+
+    let imported = 0;
+    try {
+      for (const item of toImport) {
+        const { error } = await sb.from('clients').insert({
+          name: item.name || 'Cliente',
+          phone: item.phone || null,
+          source: importSource,
+        });
+        if (error) {
+          if (imported === 0) throw new Error(error.message);
+          toastError(`Importados ${imported} contato(s). Interrompido em "${item.name || item.phone}": ${error.message}`);
+          break;
+        }
+        imported++;
+      }
+      if (imported > 0) {
+        try {
+          await sb.from('audit_logs').insert({
+            action: 'import_contacts',
+            entity: 'clients',
+            quantity: imported,
+            reason: importSource,
+            result: { imported, previewed: parsedContacts.length, source: importSource },
+          });
+        } catch (_) { /* auditoria não bloqueia importação */ }
+        toastSuccess(`${imported} contato(s) importado(s).`);
+        modal.close();
+        onImported?.();
+      }
+    } catch (e) {
+      toastError(e.message || 'Falha ao importar contatos.');
+    }
   }
 
   const fileInput = h('input', {
@@ -414,31 +423,9 @@ function openImportModal({ existingClients = [], onImported }) {
     ),
     actions: [
       { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
-      { label: importBtn.textContent, className: 'btn--primary', onClick: () => importBtn.click() }
+      { label: 'Importar selecionados', className: 'btn--primary', onClick: doImport },
     ]
   });
-
-  // sincroniza o botão do footer com o botão interno
-  const footerBtn = modal; // apenas referência; o clique real usa importBtn
-  // Garantimos que o botão do footer reflita o estado via MutationObserver simples
-  const observer = new MutationObserver(() => {
-    const btn = document.querySelector('.modal__footer .btn--primary');
-    if (btn) {
-      btn.disabled = importBtn.disabled;
-      btn.textContent = importBtn.textContent;
-    }
-  });
-  const footerNode = document.querySelector('.modal__footer');
-  if (footerNode) observer.observe(footerNode, { childList: true, subtree: true, characterData: true });
-  recalcSelection();
-  // Atualiza imediatamente o footer após criação
-  setTimeout(() => {
-    const btn = document.querySelector('.modal__footer .btn--primary');
-    if (btn) {
-      btn.disabled = importBtn.disabled;
-      btn.textContent = importBtn.textContent;
-    }
-  }, 0);
 }
 
 function field(name, label, value = '', required = false, type = 'text') {

@@ -5,6 +5,11 @@ import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
 import { openModal } from '../../components/modal.js';
 
+const pageState = {
+  selectionMode: false,
+  selectedIds: new Set(),
+};
+
 export async function renderProfessionals(root, { user }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
@@ -15,22 +20,23 @@ export async function renderProfessionals(root, { user }) {
   const tenant = tenants?.[0];
   const professionals = (allProfessionals || []).filter(p => (p.status || 'active') !== 'inactive');
 
-  const state = { selectionMode: false, selectedIds: new Set() };
+  const validIds = new Set(professionals.map(p => p.id));
+  Array.from(pageState.selectedIds).forEach(id => { if (!validIds.has(id)) pageState.selectedIds.delete(id); });
 
   function exitSelection() {
-    state.selectionMode = false;
-    state.selectedIds.clear();
+    pageState.selectionMode = false;
+    pageState.selectedIds.clear();
     renderProfessionals(root, { user });
   }
 
   async function handleBatchRemove() {
-    if (!state.selectionMode) {
-      state.selectionMode = true;
-      state.selectedIds.clear();
+    if (!pageState.selectionMode) {
+      pageState.selectionMode = true;
+      pageState.selectedIds.clear();
       renderProfessionals(root, { user });
       return;
     }
-    const ids = Array.from(state.selectedIds);
+    const ids = Array.from(pageState.selectedIds);
     if (!ids.length) {
       toastError('Selecione ao menos um profissional.');
       return;
@@ -67,19 +73,19 @@ export async function renderProfessionals(root, { user }) {
   }
 
   const actionsBar = h('div', { class: 'batch-toolbar' },
-    state.selectionMode
+    pageState.selectionMode
       ? h('button', { class: 'btn btn--secondary btn--sm', onClick: exitSelection }, 'Cancelar')
       : null,
     h('button', {
       class: 'btn btn--danger btn--sm',
-      disabled: state.selectionMode && state.selectedIds.size === 0,
+      disabled: pageState.selectionMode && pageState.selectedIds.size === 0,
       onClick: handleBatchRemove
-    }, state.selectionMode
-        ? (state.selectedIds.size ? `Remover (${state.selectedIds.size})` : 'Remover profissional')
+    }, pageState.selectionMode
+        ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover profissional')
         : 'Remover profissional'),
     h('button', {
       class: 'btn btn--primary btn--sm',
-      disabled: state.selectionMode,
+      disabled: pageState.selectionMode,
       onClick: () => openModalProfessional({
         tenant,
         activeCount: professionals.length,
@@ -90,16 +96,16 @@ export async function renderProfessionals(root, { user }) {
 
   const body = professionals.length
     ? h('div', { class: 'grid grid--2' }, professionals.map(p => {
-        const checked = state.selectedIds.has(p.id);
+        const checked = pageState.selectedIds.has(p.id);
         return h('div', { class: 'card' },
           h('div', { style: { display: 'flex', alignItems: 'center', gap: 'var(--s-3)' } },
-            state.selectionMode
+            pageState.selectionMode
               ? h('input', {
                   type: 'checkbox',
                   checked,
                   onChange: (e) => {
-                    if (e.target.checked) state.selectedIds.add(p.id);
-                    else state.selectedIds.delete(p.id);
+                    if (e.target.checked) pageState.selectedIds.add(p.id);
+                    else pageState.selectedIds.delete(p.id);
                     renderProfessionals(root, { user });
                   }
                 })

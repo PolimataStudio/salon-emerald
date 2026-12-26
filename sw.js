@@ -1,15 +1,13 @@
-const CACHE = 'emerald-v4';
-const ASSETS = [
+const CACHE = 'emerald-v5';
+const CORE_ASSETS = [
   './', './index.html',
   './css/tokens.css', './css/global.css', './css/components.css', './css/layouts.css',
-  './js/app.js', './js/router.js', './js/config.js',
-  './js/utils/url.js', './js/utils/format.js'
 ];
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => Promise.allSettled(ASSETS.map(url => c.add(url).catch(() => null))))
+      .then(c => Promise.allSettled(CORE_ASSETS.map(url => c.add(url).catch(() => null))))
       .then(() => self.skipWaiting())
   );
 });
@@ -25,8 +23,26 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/') || url.hostname.includes('supabase')) return;
-  if (url.pathname.endsWith('/config.env.js')) return; // sempre rede
+  if (url.hostname.includes('supabase')) return;
+  if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/')) return;
+  if (url.pathname.endsWith('/config.env.js')) return; // network-only
+
+  // Network-first para HTML/JS/CSS (garante código atualizado); cache como fallback offline
+  const isAppAsset = /\.(?:js|css|html|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  if (isAppAsset) {
+    e.respondWith(
+      fetch(e.request).then(resp => {
+        if (resp.ok && url.origin === location.origin) {
+          const clone = resp.clone();
+          caches.open(CACHE).then(c => c.put(e.request, clone));
+        }
+        return resp;
+      }).catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Demais assets (imagens, fontes): cache-first com fallback rede
   e.respondWith(
     caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
       if (resp.ok && url.origin === location.origin) {

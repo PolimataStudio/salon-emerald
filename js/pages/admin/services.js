@@ -6,28 +6,34 @@ import { toastSuccess, toastError } from '../../components/toast.js';
 import { openModal } from '../../components/modal.js';
 import { currency } from '../../utils/format.js';
 
+const pageState = {
+  selectionMode: false,
+  selectedIds: new Set(),
+};
+
 export async function renderServices(root, { user }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
   const { data: allServices } = await sb.from('services').select('*').limit(300);
   const services = (allServices || []).filter(s => s.active !== false);
 
-  const state = { selectionMode: false, selectedIds: new Set() };
+  const validIds = new Set(services.map(s => s.id));
+  Array.from(pageState.selectedIds).forEach(id => { if (!validIds.has(id)) pageState.selectedIds.delete(id); });
 
   function exitSelection() {
-    state.selectionMode = false;
-    state.selectedIds.clear();
+    pageState.selectionMode = false;
+    pageState.selectedIds.clear();
     renderServices(root, { user });
   }
 
   async function handleBatchRemove() {
-    if (!state.selectionMode) {
-      state.selectionMode = true;
-      state.selectedIds.clear();
+    if (!pageState.selectionMode) {
+      pageState.selectionMode = true;
+      pageState.selectedIds.clear();
       renderServices(root, { user });
       return;
     }
-    const ids = Array.from(state.selectedIds);
+    const ids = Array.from(pageState.selectedIds);
     if (!ids.length) {
       toastError('Selecione ao menos um serviço.');
       return;
@@ -64,19 +70,19 @@ export async function renderServices(root, { user }) {
   }
 
   const actionsBar = h('div', { class: 'batch-toolbar' },
-    state.selectionMode
+    pageState.selectionMode
       ? h('button', { class: 'btn btn--secondary btn--sm', onClick: exitSelection }, 'Cancelar')
       : null,
     h('button', {
       class: 'btn btn--danger btn--sm',
-      disabled: state.selectionMode && state.selectedIds.size === 0,
+      disabled: pageState.selectionMode && pageState.selectedIds.size === 0,
       onClick: handleBatchRemove
-    }, state.selectionMode
-        ? (state.selectedIds.size ? `Remover (${state.selectedIds.size})` : 'Remover serviço')
+    }, pageState.selectionMode
+        ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover serviço')
         : 'Remover serviço'),
     h('button', {
       class: 'btn btn--primary btn--sm',
-      disabled: state.selectionMode,
+      disabled: pageState.selectionMode,
       onClick: () => openModalService({ onSaved: () => renderServices(root, { user }) })
     }, 'Novo serviço')
   );
@@ -85,20 +91,20 @@ export async function renderServices(root, { user }) {
     ? h('div', { class: 'table-wrap' },
         h('table', { class: 'table' },
           h('thead', {}, h('tr', {},
-            state.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
+            pageState.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
             h('th', {}, 'Serviço'), h('th', {}, 'Duração'), h('th', {}, 'Preço'), h('th', {}, 'Status'), h('th', {}, '')
           )),
           h('tbody', {}, services.map(s => {
-            const checked = state.selectedIds.has(s.id);
+            const checked = pageState.selectedIds.has(s.id);
             return h('tr', {},
-              state.selectionMode
+              pageState.selectionMode
                 ? h('td', { class: 'checkbox-cell' },
                     h('input', {
                       type: 'checkbox',
                       checked,
                       onChange: (e) => {
-                        if (e.target.checked) state.selectedIds.add(s.id);
-                        else state.selectedIds.delete(s.id);
+                        if (e.target.checked) pageState.selectedIds.add(s.id);
+                        else pageState.selectedIds.delete(s.id);
                         renderServices(root, { user });
                       }
                     })
@@ -109,7 +115,7 @@ export async function renderServices(root, { user }) {
               h('td', {}, currency(s.price)),
               h('td', {}, h('span', { class: 'badge badge--confirmed' }, 'Ativo')),
               h('td', { class: 'col-actions' },
-                state.selectionMode ? null : h('button', {
+                pageState.selectionMode ? null : h('button', {
                   class: 'btn btn--tertiary btn--sm',
                   onClick: () => openModalService({ service: s, onSaved: () => renderServices(root, { user }) })
                 }, 'Editar')

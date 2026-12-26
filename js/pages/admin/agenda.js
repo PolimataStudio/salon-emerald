@@ -6,6 +6,11 @@ import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
 import { openModal } from '../../components/modal.js';
 
+const pageState = {
+  selectionMode: false,
+  selectedIds: new Set(),
+};
+
 export async function renderAgenda(root, { user, params }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
@@ -26,22 +31,23 @@ export async function renderAgenda(root, { user, params }) {
     return toLocalISO(b.starts_at).slice(0, 10) === date;
   });
 
-  const state = { selectionMode: false, selectedIds: new Set() };
+  const validIds = new Set(dayBookings.map(b => b.id));
+  Array.from(pageState.selectedIds).forEach(id => { if (!validIds.has(id)) pageState.selectedIds.delete(id); });
 
   function exitSelection() {
-    state.selectionMode = false;
-    state.selectedIds.clear();
+    pageState.selectionMode = false;
+    pageState.selectedIds.clear();
     renderAgenda(root, { user, params });
   }
 
   async function handleBatchRemove() {
-    if (!state.selectionMode) {
-      state.selectionMode = true;
-      state.selectedIds.clear();
+    if (!pageState.selectionMode) {
+      pageState.selectionMode = true;
+      pageState.selectedIds.clear();
       renderAgenda(root, { user, params });
       return;
     }
-    const ids = Array.from(state.selectedIds);
+    const ids = Array.from(pageState.selectedIds);
     if (!ids.length) {
       toastError('Selecione ao menos um agendamento.');
       return;
@@ -78,10 +84,14 @@ export async function renderAgenda(root, { user, params }) {
     });
   }
 
-  const goToDate = (iso) => { location.hash = `#/app/agenda?date=${iso}`; };
+  const goToDate = (iso) => {
+    pageState.selectionMode = false;
+    pageState.selectedIds.clear();
+    location.hash = `#/app/agenda?date=${iso}`;
+  };
 
   const headerActions = h('div', { class: 'batch-toolbar' },
-    state.selectionMode
+    pageState.selectionMode
       ? h('button', { class: 'btn btn--secondary btn--sm', onClick: exitSelection }, 'Cancelar')
       : null,
     h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(addDaysISO(date, -1)) }, '← Anterior'),
@@ -89,14 +99,14 @@ export async function renderAgenda(root, { user, params }) {
     h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(addDaysISO(date, 1)) }, 'Próximo →'),
     h('button', {
       class: 'btn btn--danger btn--sm',
-      disabled: state.selectionMode && state.selectedIds.size === 0,
+      disabled: pageState.selectionMode && pageState.selectedIds.size === 0,
       onClick: handleBatchRemove
-    }, state.selectionMode
-        ? (state.selectedIds.size ? `Remover (${state.selectedIds.size})` : 'Remover agendamento')
+    }, pageState.selectionMode
+        ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover agendamento')
         : 'Remover agendamento'),
     h('button', {
       class: 'btn btn--primary btn--sm',
-      disabled: state.selectionMode,
+      disabled: pageState.selectionMode,
       onClick: () => openNewBooking({
         services: activeServices,
         professionals: activeProfessionals,
@@ -112,7 +122,7 @@ export async function renderAgenda(root, { user, params }) {
     ? h('div', { class: 'table-wrap' },
         h('table', { class: 'table' },
           h('thead', {}, h('tr', {},
-            state.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
+            pageState.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
             h('th', {}, 'Hora'), h('th', {}, 'Cliente'), h('th', {}, 'Serviço'),
             h('th', {}, 'Profissional'), h('th', {}, 'Status'), h('th', { class: 'col-actions' }, '')
           )),
@@ -123,16 +133,16 @@ export async function renderAgenda(root, { user, params }) {
               const isExpired = isRequested && b.expires_at && new Date(b.expires_at).getTime() < nowMs;
               const badgeClass = isExpired ? 'cancelled' : (b.status || 'pending');
               const badgeLabel = isExpired ? 'expirado' : (b.status || 'pending');
-              const checked = state.selectedIds.has(b.id);
+              const checked = pageState.selectedIds.has(b.id);
               return h('tr', {},
-                state.selectionMode
+                pageState.selectionMode
                   ? h('td', { class: 'checkbox-cell' },
                       h('input', {
                         type: 'checkbox',
                         checked,
                         onChange: (e) => {
-                          if (e.target.checked) state.selectedIds.add(b.id);
-                          else state.selectedIds.delete(b.id);
+                          if (e.target.checked) pageState.selectedIds.add(b.id);
+                          else pageState.selectedIds.delete(b.id);
                           renderAgenda(root, { user, params });
                         }
                       })
@@ -144,7 +154,7 @@ export async function renderAgenda(root, { user, params }) {
                 h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
                 h('td', {}, h('span', { class: `badge badge--${badgeClass}` }, badgeLabel)),
                 h('td', { class: 'col-actions' },
-                  !state.selectionMode && isRequested && !isExpired
+                  !pageState.selectionMode && isRequested && !isExpired
                     ? h('button', {
                         class: 'btn btn--primary btn--sm',
                         onClick: async () => {
