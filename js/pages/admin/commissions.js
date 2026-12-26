@@ -47,7 +47,7 @@ export async function renderCommissions(root, { user }) {
             const prof = (professionals || []).find(p => p.id === pid);
             return h('tr', {},
               h('td', {}, prof?.name || '—'),
-              h('td', {}, data.items.length),
+              h('td', {}, String(data.items.length)),
               h('td', {}, currency(data.base)),
               h('td', { style: { fontWeight: 700, color: 'var(--salon-emerald-dark)' } }, currency(data.total))
             );

@@ -82,14 +82,14 @@ export async function renderReports(root, { user }) {
         h('h3', {}, 'Top serviços'),
         topServices.length ? h('table', { class: 'table', style: { marginTop: 'var(--s-3)' } },
           h('thead', {}, h('tr', {}, h('th', {}, 'Serviço'), h('th', {}, 'Qtd'), h('th', {}, 'Total'))),
-          h('tbody', {}, topServices.map(s => h('tr', {}, h('td', {}, s.name), h('td', {}, s.qty), h('td', { style: { fontWeight: 700 } }, currency(s.total)))))
+          h('tbody', {}, topServices.map(s => h('tr', {}, h('td', {}, s.name), h('td', {}, String(s.qty)), h('td', { style: { fontWeight: 700 } }, currency(s.total)))))
         ) : h('p', { style: { color: 'var(--salon-muted)' } }, 'Sem dados.')
       ),
       h('div', { class: 'card' },
         h('h3', {}, 'Top profissionais'),
         topProfs.length ? h('table', { class: 'table', style: { marginTop: 'var(--s-3)' } },
           h('thead', {}, h('tr', {}, h('th', {}, 'Profissional'), h('th', {}, 'Atend.'), h('th', {}, 'Total'))),
-          h('tbody', {}, topProfs.map(p => h('tr', {}, h('td', {}, p.name), h('td', {}, p.qty), h('td', { style: { fontWeight: 700 } }, currency(p.total)))))
+          h('tbody', {}, topProfs.map(p => h('tr', {}, h('td', {}, p.name), h('td', {}, String(p.qty)), h('td', { style: { fontWeight: 700 } }, currency(p.total)))))
         ) : h('p', { style: { color: 'var(--salon-muted)' } }, 'Sem dados.')
       ),
     )

@@ -10,9 +10,16 @@ export function h(tag, attrs = {}, ...children) {
     else if (v === true) el.setAttribute(k, '');
     else el.setAttribute(k, v);
   }
-  for (const c of children.flat()) {
+  for (const c of children.flat(Infinity)) {
     if (c == null || c === false) continue;
-    el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    if (c instanceof Node) {
+      el.appendChild(c);
+    } else if (typeof c === 'string' || typeof c === 'number' || typeof c === 'boolean') {
+      el.appendChild(document.createTextNode(String(c)));
+    } else {
+      // fallback defensivo: evita quebrar a renderização
+      el.appendChild(document.createTextNode(String(c)));
+    }
   }
   return el;
 }
@@ -21,7 +28,15 @@ export function clear(el) { while (el.firstChild) el.removeChild(el.firstChild);
 
 export function mount(el, ...nodes) {
   clear(el);
-  for (const n of nodes.flat()) if (n) el.appendChild(typeof n === 'string' ? document.createTextNode(n) : n);
+  for (const n of nodes.flat(Infinity)) {
+    if (n == null || n === false) continue;
+    if (n instanceof Node) el.appendChild(n);
+    else if (typeof n === 'string' || typeof n === 'number' || typeof n === 'boolean') {
+      el.appendChild(document.createTextNode(String(n)));
+    } else {
+      el.appendChild(document.createTextNode(String(n)));
+    }
+  }
   return el;
 }
 
