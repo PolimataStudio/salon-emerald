@@ -1,6 +1,5 @@
-import { h, mount, debounce } from '../../utils/dom.js';
+import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
-import { getAvailability } from '../../services/booking.js';
 import { formatDateBR, formatTimeBR, todayISO, addDaysISO } from '../../utils/date.js';
 import { emptyState } from '../../components/empty.js';
 import { appShell } from './_shell.js';
@@ -20,24 +19,58 @@ export async function renderAgenda(root, { user, params }) {
 
   const dayBookings = (bookings || []).filter(b => (b.starts_at || '').startsWith(date));
 
-  const headerActions = h('div', { style:{ display:'flex', gap:'var(--s-2)' } },
-    h('button', { class:'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${addDaysISO(date, -1)}` }, '← Anterior'),
-    h('button', { class:'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${todayISO()}` }, 'Hoje'),
-    h('button', { class:'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${addDaysISO(date, 1)}` }, 'Próximo →'),
-    h('button', { class:'btn btn--primary btn--sm', onClick: () => openNewBooking({ services, professionals, date, onCreated: () => renderAgenda(root, { user, params }) }) }, 'Novo agendamento'),
+  const headerActions = h('div', { style: { display: 'flex', gap: 'var(--s-2)' } },
+    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${addDaysISO(date, -1)}` }, '← Anterior'),
+    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${todayISO()}` }, 'Hoje'),
+    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${addDaysISO(date, 1)}` }, 'Próximo →'),
+    h('button', { class: 'btn btn--primary btn--sm', onClick: () => openNewBooking({ services, professionals, date, onCreated: () => renderAgenda(root, { user, params }) }) }, 'Novo agendamento'),
   );
 
+  const nowMs = Date.now();
   const body = dayBookings.length
-    ? h('div', { class:'table-wrap' },
-        h('table', { class:'table' },
-          h('thead', {}, h('tr', {}, h('th', {}, 'Hora'), h('th', {}, 'Cliente'), h('th', {}, 'Serviço'), h('th', {}, 'Profissional'), h('th', {}, 'Status'))),
-          h('tbody', {}, dayBookings.sort((a,b) => (a.starts_at||'').localeCompare(b.starts_at||'')).map(b => h('tr', {},
-            h('td', {}, formatTimeBR(b.starts_at)),
-            h('td', {}, b.client_name || b.client_id || '—'),
-            h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
-            h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
-            h('td', {}, h('span', { class:`badge badge--${b.status || 'pending'}` }, b.status || 'pending'))
-          )))
+    ? h('div', { class: 'table-wrap' },
+        h('table', { class: 'table' },
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'Hora'),
+            h('th', {}, 'Cliente'),
+            h('th', {}, 'Serviço'),
+            h('th', {}, 'Profissional'),
+            h('th', {}, 'Status'),
+            h('th', { class: 'col-actions' }, '')
+          )),
+          h('tbody', {}, dayBookings
+            .sort((a, b) => (a.starts_at || '').localeCompare(b.starts_at || ''))
+            .map(b => {
+              const isRequested = b.status === 'requested';
+              const isExpired = isRequested && b.expires_at && new Date(b.expires_at).getTime() < nowMs;
+              const badgeClass = isExpired ? 'cancelled' : (b.status || 'pending');
+              const badgeLabel = isExpired ? 'expirado' : (b.status || 'pending');
+
+              return h('tr', {},
+                h('td', {}, formatTimeBR(b.starts_at)),
+                h('td', {}, b.client_name || b.client_id || '—'),
+                h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
+                h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
+                h('td', {}, h('span', { class: `badge badge--${badgeClass}` }, badgeLabel)),
+                h('td', { class: 'col-actions' },
+                  isRequested && !isExpired
+                    ? h('button', {
+                        class: 'btn btn--primary btn--sm',
+                        onClick: async () => {
+                          try {
+                            await sb.from('bookings').eq('id', b.id).update({ status: 'confirmed' });
+                            toastSuccess('Agendamento confirmado.');
+                            renderAgenda(root, { user, params });
+                          } catch (e) {
+                            toastError(e.message || 'Falha ao confirmar.');
+                          }
+                        }
+                      }, 'Confirmar')
+                    : null
+                )
+              );
+            })
+          )
         )
       )
     : emptyState({
@@ -57,36 +90,36 @@ export async function renderAgenda(root, { user, params }) {
 
 function openNewBooking({ services, professionals, date, onCreated }) {
   const sb = getSupabase();
-  const form = h('form', { class:'form' },
-    h('div', { class:'field' },
-      h('label', { class:'field__label' }, 'Cliente'),
-      h('input', { class:'input', name:'client_name', placeholder:'Nome do cliente', required:true }),
+  const form = h('form', { class: 'form' },
+    h('div', { class: 'field' },
+      h('label', { class: 'field__label' }, 'Cliente'),
+      h('input', { class: 'input', name: 'client_name', placeholder: 'Nome do cliente', required: true }),
     ),
-    h('div', { class:'field' },
-      h('label', { class:'field__label' }, 'Telefone'),
-      h('input', { class:'input', name:'client_phone', placeholder:'(84) 99999-0000' }),
+    h('div', { class: 'field' },
+      h('label', { class: 'field__label' }, 'Telefone'),
+      h('input', { class: 'input', name: 'client_phone', placeholder: '(84) 99999-0000' }),
     ),
-    h('div', { class:'field' },
-      h('label', { class:'field__label' }, 'Serviço'),
-      h('select', { class:'select', name:'service_id', required:true },
-        h('option', { value:'' }, 'Selecione...'),
-        (services || []).map(s => h('option', { value:s.id }, `${s.name} — ${s.duration_minutes}min`))
+    h('div', { class: 'field' },
+      h('label', { class: 'field__label' }, 'Serviço'),
+      h('select', { class: 'select', name: 'service_id', required: true },
+        h('option', { value: '' }, 'Selecione...'),
+        (services || []).map(s => h('option', { value: s.id }, `${s.name} — ${s.duration_minutes}min`))
       ),
     ),
-    h('div', { class:'field' },
-      h('label', { class:'field__label' }, 'Profissional'),
-      h('select', { class:'select', name:'professional_id' },
-        h('option', { value:'' }, 'Qualquer'),
-        (professionals || []).map(p => h('option', { value:p.id }, p.name))
+    h('div', { class: 'field' },
+      h('label', { class: 'field__label' }, 'Profissional'),
+      h('select', { class: 'select', name: 'professional_id' },
+        h('option', { value: '' }, 'Qualquer'),
+        (professionals || []).map(p => h('option', { value: p.id }, p.name))
       ),
     ),
-    h('div', { class:'field' },
-      h('label', { class:'field__label' }, 'Data'),
-      h('input', { class:'input', name:'date', type:'date', value:date, required:true }),
+    h('div', { class: 'field' },
+      h('label', { class: 'field__label' }, 'Data'),
+      h('input', { class: 'input', name: 'date', type: 'date', value: date, required: true }),
     ),
-    h('div', { class:'field' },
-      h('label', { class:'field__label' }, 'Hora'),
-      h('input', { class:'input', name:'time', type:'time', required:true }),
+    h('div', { class: 'field' },
+      h('label', { class: 'field__label' }, 'Hora'),
+      h('input', { class: 'input', name: 'time', type: 'time', required: true }),
     ),
   );
 
@@ -94,8 +127,8 @@ function openNewBooking({ services, professionals, date, onCreated }) {
     title: 'Novo agendamento',
     body: form,
     actions: [
-      { label:'Cancelar', className:'btn--secondary', onClick: () => modal.close() },
-      { label:'Confirmar', className:'btn--primary', onClick: async () => {
+      { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
+      { label: 'Confirmar', className: 'btn--primary', onClick: async () => {
         if (!form.reportValidity()) return;
         const fd = new FormData(form);
         try {
