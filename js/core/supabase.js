@@ -397,6 +397,63 @@ function createMockClient() {
       emit(p_entity, store[p_entity]);
       return { data: { ok: true, entity: p_entity, result }, error: null };
     }
+        if (name === 'get_operational_agenda') {
+      const tid = currentTenantId();
+      if (!tid) return { data: { error: 'UNAUTHENTICATED' }, error: null };
+      const tenant = store.tenants.find(t => t.id === tid);
+      if (!tenant) return { data: { error: 'UNAUTHENTICATED' }, error: null };
+      expirePendingBookings(tid);
+      const tz = (tenant.settings && tenant.settings.timezone) || 'America/Sao_Paulo';
+      const date = args?.p_date || localDateString(new Date(), tz);
+      const list = (store.bookings || [])
+        .filter(b => b.tenant_id === tid && localDateString(b.starts_at, tz) === date)
+        .sort((a, b) => String(a.starts_at).localeCompare(String(b.starts_at)))
+        .map(b => {
+          const svc = (store.services || []).find(s => s.id === b.service_id);
+          const prof = (store.professionals || []).find(p => p.id === b.professional_id);
+          return {
+            id: b.id,
+            starts_at: b.starts_at,
+            ends_at: b.ends_at,
+            status: b.status,
+            expires_at: b.expires_at,
+            client_label: minimizeClientName(b.client_name),
+            service_name: svc?.name || '—',
+            professional_name: prof?.name || '—',
+          };
+        });
+      return { data: {
+        date,
+        tenant_name: tenant.name || 'Estabelecimento',
+        timezone: tz,
+        generated_at: new Date().toISOString(),
+        bookings: list,
+      }, error: null };
+    }
+
+    if (name === 'get_birthdays_today') {
+      const tid = currentTenantId();
+      if (!tid) return { data: { error: 'UNAUTHENTICATED' }, error: null };
+      const tenant = store.tenants.find(t => t.id === tid);
+      if (!tenant) return { data: { error: 'UNAUTHENTICATED' }, error: null };
+      const tz = (tenant.settings && tenant.settings.timezone) || 'America/Sao_Paulo';
+      const today = localDateString(new Date(), tz);
+      const [, mm, dd] = today.split('-').map(Number);
+      const birthdays = (store.clients || [])
+        .filter(c => {
+          if (c.tenant_id !== tid || c.deleted_at) return false;
+          if (!c.birth_date) return false;
+          const parts = String(c.birth_date).split('-').map(Number);
+          return parts[1] === mm && parts[2] === dd;
+        })
+        .map(c => ({
+          id: c.id,
+          name: c.name,
+          phone: c.phone,
+          marketing_consent: !!c.marketing_consent,
+        }));
+      return { data: { date: today, timezone: tz, birthdays }, error: null };
+    }
     return { data: null, error: { message: 'RPC não implementada em demo: ' + name } };
   };
 
@@ -414,6 +471,22 @@ function createMockClient() {
     });
     if (count > 0) saveState();
     return count;
+  }
+
+  function minimizeClientName(name) {
+  const n = String(name || '').trim();
+  if (!n) return 'Cliente';
+  const parts = n.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] || 'Cliente';
+  return `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
+  }
+
+  function localDateString(date, tz) {
+  try {
+    return new Date(date).toLocaleDateString('en-CA', { timeZone: tz || 'America/Sao_Paulo' });
+  } catch (_) {
+    return new Date(date).toISOString().slice(0, 10);
+  }
   }
 
   function mockAvailability({ tenant_slug, service_ids, service_id, professional_id, date }) {

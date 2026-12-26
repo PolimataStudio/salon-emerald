@@ -9,6 +9,7 @@ import { renderSignup } from './pages/public/signup.js';
 import { renderRecover } from './pages/public/recover.js';
 import { renderLegal } from './pages/public/legal.js';
 import { renderBookingPublic } from './pages/public/booking.js';
+import { renderOperational } from './pages/admin/operational.js';
 import { renderDashboard } from './pages/admin/dashboard.js';
 import { renderAgenda } from './pages/admin/agenda.js';
 import { renderClients } from './pages/admin/clients.js';
@@ -34,6 +35,7 @@ route('/agendar/:slug', ({ slug }) => renderBookingPublic(null, { slug }));
 
 route('/app/onboarding', () => { const u = requireAuth(); if (u) renderOnboarding(null, { user: u }); });
 route('/app/dashboard', () => { const u = requireAuth(); if (u) renderDashboard(null, { user: u }); });
+route('/app/operacional', () => { const u = requireAuth(); if (!u) return; return renderOperational(null, { user: u });});
 route('/app/agenda', (params) => { const u = requireAuth(); if (u) renderAgenda(null, { user: u, params }); });
 route('/app/clientes', () => { const u = requireAuth(); if (u) renderClients(null, { user: u }); });
 route('/app/profissionais', () => { const u = requireAuth(); if (u) renderProfessionals(null, { user: u }); });

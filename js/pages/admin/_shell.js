@@ -5,6 +5,7 @@ import { getSupabase, isMock } from '../../core/supabase.js';
 
 const NAV = [
   { key:'dashboard', label:'Painel', href:'#/app/dashboard', icon:'grid' },
+  { key:'operational', label:'Modo Operacional', href:'#/app/operacional', icon:'monitor' },
   { key:'agenda', label:'Agenda', href:'#/app/agenda', icon:'calendar' },
   { key:'clients', label:'Clientes', href:'#/app/clientes', icon:'users' },
   { key:'professionals', label:'Profissionais', href:'#/app/profissionais', icon:'scissors' },
@@ -18,6 +19,7 @@ const NAV = [
 
 const ICONS = {
   grid: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88M14.47 14.48L20 20M8.12 8.12L12 12"/>',
