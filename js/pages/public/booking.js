@@ -10,10 +10,11 @@ export function renderBookingPublic(root, { slug }) {
   const state = {
     loading: true, error: null, business: null,
     step: 1,
-    services: [],          // array de serviços selecionados
+    services: [],
     professional: null,
     date: todayISO(), time: null, availability: null,
     client: { name: '', phone: '' },
+    loadingSlots: false,
   };
 
   const container = h('div', { class: 'booking' });
@@ -26,7 +27,11 @@ export function renderBookingPublic(root, { slug }) {
     try {
       const sb = getSupabase();
       const { data, error } = await sb.rpc('get_public_business', { slug });
-      if (error || !data) throw new Error(error?.message || 'Estabelecimento não encontrado.');
+      if (error || !data || data.error) {
+        throw new Error((data && data.error === 'NOT_FOUND')
+          ? 'Estabelecimento não encontrado.'
+          : (error?.message || 'Estabelecimento não encontrado.'));
+      }
       state.business = data;
       state.loading = false;
       draw();
@@ -86,6 +91,17 @@ export function renderBookingPublic(root, { slug }) {
       }
     }
 
+    const continueBtn = h('button', {
+      class: 'btn btn--primary btn--block',
+      type: 'button',
+      disabled: selected.size === 0,
+      onClick: () => {
+        state.services = list.filter(s => selected.has(s.id));
+        state.step = 2;
+        draw();
+      }
+    }, 'Continuar');
+
     const items = list.map(s => {
       const isSel = selected.has(s.id);
       const btn = h('button', {
@@ -107,17 +123,6 @@ export function renderBookingPublic(root, { slug }) {
       );
       return btn;
     });
-
-    const continueBtn = h('button', {
-      class: 'btn btn--primary btn--block',
-      type: 'button',
-      disabled: selected.size === 0,
-      onClick: () => {
-        state.services = list.filter(s => selected.has(s.id));
-        state.step = 2;
-        draw();
-      }
-    }, 'Continuar');
 
     updateSummary();
 
@@ -170,6 +175,12 @@ export function renderBookingPublic(root, { slug }) {
     wrap.appendChild(slotsEl);
 
     const serviceIds = state.services.map(s => s.id);
+    if (!serviceIds.length) {
+      slotsEl.innerHTML = '';
+      slotsEl.appendChild(h('p', { style: { color: 'var(--danger)', gridColumn: '1 / -1' } },
+        'Selecione ao menos um serviço para ver os horários.'));
+      return wrap;
+    }
 
     getAvailability({
       tenantSlug: slug,
@@ -179,21 +190,34 @@ export function renderBookingPublic(root, { slug }) {
     }).then(data => {
       state.availability = data;
       slotsEl.innerHTML = '';
+      if (!data || data.error) {
+        const msg = (data && data.error === 'SERVICE_NOT_FOUND')
+          ? 'Os serviços selecionados não estão disponíveis.'
+          : (data && data.error === 'TENANT_NOT_FOUND')
+            ? 'Estabelecimento não encontrado.'
+            : 'Não foi possível carregar horários. Tente novamente.';
+        slotsEl.appendChild(h('p', { style: { color: 'var(--danger)', gridColumn: '1 / -1' } }, msg));
+        return;
+      }
       if (!data.slots || !data.slots.length) {
         slotsEl.appendChild(h('p', { style: { color: 'var(--salon-muted)', gridColumn: '1 / -1' } },
           'Não há horários disponíveis neste dia. Escolha outra data.'));
       } else {
-        data.slots.forEach(s => {
-          slotsEl.appendChild(h('button', {
-            class: `slot ${state.time === s.time ? 'is-selected' : ''}`,
-            onClick: () => { state.time = s.time; state.step = 4; draw(); }
-          }, s.time));
-        });
+        data.slots
+          .slice()
+          .sort((a, b) => a.time.localeCompare(b.time))
+          .forEach(s => {
+            slotsEl.appendChild(h('button', {
+              class: `slot ${state.time === s.time ? 'is-selected' : ''}`,
+              onClick: () => { state.time = s.time; state.step = 4; draw(); }
+            }, s.time));
+          });
       }
-    }).catch(() => {
+    }).catch((err) => {
+      console.error('[booking] getAvailability:', err);
       slotsEl.innerHTML = '';
       slotsEl.appendChild(h('p', { style: { color: 'var(--danger)', gridColumn: '1 / -1' } },
-        'Não foi possível carregar horários. Tente novamente.'));
+        `Não foi possível carregar horários (${err?.message || 'erro de rede'}). Tente novamente.`));
     });
 
     return wrap;
@@ -251,9 +275,9 @@ export function renderBookingPublic(root, { slug }) {
           client: state.client,
           idempotencyKey: newIdempotencyKey(),
         });
-        if (res.status === 'REQUESTED') drawRequested(res);
-        else if (res.status === 'CONFIRMED') drawSuccess(res);
-        else { toastError(res.message || 'Horário indisponível. Escolha outro.'); state.step = 3; draw(); }
+        if (res && res.status === 'REQUESTED') drawRequested(res);
+        else if (res && res.status === 'CONFIRMED') drawSuccess(res);
+        else { toastError((res && res.message) || 'Horário indisponível. Escolha outro.'); state.step = 3; draw(); }
       } catch (err) {
         toastError(err.message || 'Falha ao confirmar.');
       } finally {

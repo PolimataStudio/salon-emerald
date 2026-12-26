@@ -1,10 +1,10 @@
 import { getSupabase } from '../core/supabase.js';
 
-export async function getAvailability({ tenantSlug, serviceId, professionalId, date }) {
+export async function getAvailability({ tenantSlug, serviceIds, professionalId, date }) {
   const sb = getSupabase();
   const { data, error } = await sb.rpc('get_availability', {
     tenant_slug: tenantSlug,
-    service_id: serviceId,
+    service_ids: serviceIds,
     professional_id: professionalId || null,
     date,
   });
@@ -12,12 +12,12 @@ export async function getAvailability({ tenantSlug, serviceId, professionalId, d
   return data;
 }
 
-export async function createPublicBooking({ tenantSlug, serviceId, professionalId, startsAt, client, idempotencyKey }) {
+export async function createPublicBooking({ tenantSlug, serviceIds, professionalId, startsAt, client, idempotencyKey }) {
   const sb = getSupabase();
   const { data, error } = await sb.rpc('create_public_booking', {
     tenant_slug: tenantSlug,
-    service_id: serviceId,
-    professional_id: professionalId,
+    service_ids: serviceIds,
+    professional_id: professionalId || null,
     starts_at: startsAt,
     client,
     idempotency_key: idempotencyKey,

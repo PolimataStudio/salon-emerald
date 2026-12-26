@@ -11,11 +11,13 @@ export async function renderAgenda(root, { user, params }) {
   const sb = getSupabase();
   const date = params?.date || todayISO();
 
-  const [{ data: bookings }, { data: professionals }, { data: services }] = await Promise.all([
-    sb.from('bookings').select('*').limit(500),
-    sb.from('professionals').select('*').limit(100),
-    sb.from('services').select('*').limit(100),
+  const [{ data: bookings }, { data: professionals }, { data: services }, { data: tenants }] = await Promise.all([
+  sb.from('bookings').select('*').limit(500),
+  sb.from('professionals').select('*').limit(100),
+  sb.from('services').select('*').limit(100),
+  sb.from('tenants').select(),
   ]);
+  const tenant = tenants?.[0];
 
   // Filtra pela data LOCAL do starts_at (timestamptz vem em UTC do Supabase)
   const dayBookings = (bookings || []).filter(b => {
@@ -32,7 +34,7 @@ export async function renderAgenda(root, { user, params }) {
     h('button', {
       class: 'btn btn--primary btn--sm',
       onClick: () => openNewBooking({
-        services, professionals, date,
+        services, professionals, date, tenant,
         onCreated: () => renderAgenda(root, { user, params }),
       })
     }, 'Novo agendamento'),
@@ -144,7 +146,7 @@ function openNewBooking({ services, professionals, date, tenant, onCreated }) {
 
         const dateStr = fd.get('date');
         const timeStr = fd.get('time');
-        const tz = (state.business?.settings && state.business.settings.timezone) || 'America/Sao_Paulo';
+        const tz = (tenant?.settings && tenant.settings.timezone) || 'America/Sao_Paulo';
         const startsAtISO = tenantLocalToUTC(dateStr, timeStr, tz);
         const endISO = new Date(new Date(startsAtISO).getTime() + Number(svc.duration_minutes || 30) * 60000).toISOString();
 
