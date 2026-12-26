@@ -172,22 +172,18 @@ export function renderBookingPublic(root, { slug }) {
       const btn = form.querySelector('button[type=submit]');
       btn.classList.add('btn--loading');
       try {
+        const startsAt = new Date(`${state.date}T${state.time}:00`).toISOString();
         const res = await createPublicBooking({
           tenantSlug: slug,
           serviceId: state.service.id,
           professionalId: state.professional?.id || null,
-          startsAt: `${state.date}T${state.time}:00`,
+          startsAt,
           client: state.client,
           idempotencyKey: newIdempotencyKey(),
         });
-        if (res.status === 'REQUESTED') {
-          drawRequested(res);
-        } else if (res.status === 'CONFIRMED') {
-          drawSuccess(res);
-        } else {
-          toastError(res.message || 'Horário indisponível. Escolha outro.');
-          state.step = 3; draw();
-        }
+        if (res.status === 'REQUESTED') drawRequested(res);
+        else if (res.status === 'CONFIRMED') drawSuccess(res);
+        else { toastError(res.message || 'Horário indisponível. Escolha outro.'); state.step = 3; draw(); }
       } catch (err) {
         toastError(err.message || 'Falha ao confirmar.');
       } finally {
@@ -197,7 +193,6 @@ export function renderBookingPublic(root, { slug }) {
     return form;
   }
 
-  // ── Mensagem e URL do WhatsApp ─────────────────────────────────────────────
   function buildWhatsAppMessage(res) {
     const [y, m, d] = state.date.split('-');
     const dateBR = `${d}/${m}/${y}`;
@@ -229,31 +224,19 @@ export function renderBookingPublic(root, { slug }) {
     return `https://wa.me/${e164}?text=${encodeURIComponent(msg)}`;
   }
 
-  // ── Tela de solicitação registrada ─────────────────────────────────────────
   function drawRequested(res) {
     const waUrl = buildWhatsAppUrl(res);
     const message = buildWhatsAppMessage(res);
-
-    // Tenta abrir o WhatsApp automaticamente (pode ser bloqueado — o botão abaixo é o fallback)
-    if (waUrl) {
-      try {
-        const w = window.open(waUrl, '_blank');
-        if (w) { try { w.opener = null; } catch (_) {} }
-      } catch (_) { /* popup bloqueado */ }
-    }
 
     container.innerHTML = '';
     container.appendChild(h('div', { class: 'card', style: { textAlign: 'center', marginTop: 'var(--s-10)' } },
       h('div', { style: { fontSize: '48px', marginBottom: 'var(--s-3)', lineHeight: 1 } }, '✓'),
       h('h2', {}, 'Solicitação registrada!'),
       h('p', {}, `${state.service.name} — ${state.date} às ${state.time}${res.professional_name ? ' · ' + res.professional_name : ''}`),
-      h('p', { style: { fontSize: '13px', color: 'var(--salon-muted)' } },
-        `Solicitação: ${res.booking_id}`),
+      h('p', { style: { fontSize: '13px', color: 'var(--salon-muted)' } }, `Solicitação: ${res.booking_id}`),
 
       h('div', { class: 'card', style: { marginTop: 'var(--s-5)', textAlign: 'left' } },
-        h('p', { style: { margin: 0 } },
-          'Seu horário foi registrado. Agora, envie a mensagem pelo WhatsApp para conversar com o salão e confirmar os detalhes.'
-        ),
+        h('p', { style: { margin: 0 } }, 'Seu horário foi registrado. Agora, envie a mensagem pelo WhatsApp para conversar com o salão e confirmar os detalhes.'),
         waUrl
           ? h('button', {
               class: 'btn btn--primary btn--block',
@@ -264,9 +247,7 @@ export function renderBookingPublic(root, { slug }) {
                 else { try { w.opener = null; } catch (_) {} }
               }
             }, 'Abrir WhatsApp')
-          : h('p', { style: { color: 'var(--danger)', marginTop: 'var(--s-3)' } },
-              'O estabelecimento ainda não configurou um WhatsApp para confirmações. Entre em contato diretamente com o salão.'
-            ),
+          : h('p', { style: { color: 'var(--danger)', marginTop: 'var(--s-3)' } }, 'O estabelecimento ainda não configurou um WhatsApp para confirmações. Entre em contato diretamente com o salão.'),
         h('div', { style: { marginTop: 'var(--s-3)' } },
           h('div', { style: { fontSize: '12px', fontWeight: 600, color: 'var(--salon-muted)', marginBottom: 'var(--s-1)' } }, 'Mensagem:'),
           h('pre', {
@@ -279,23 +260,15 @@ export function renderBookingPublic(root, { slug }) {
           }, message)
         ),
         h('button', {
-          class: 'btn btn--secondary btn--sm',
-          style: { marginTop: 'var(--s-3)' },
+          class: 'btn btn--secondary btn--sm', style: { marginTop: 'var(--s-3)' },
           onClick: async () => {
             try { await navigator.clipboard.writeText(message); toastSuccess('Mensagem copiada.'); }
             catch { toastError('Não foi possível copiar.'); }
           }
         }, 'Copiar mensagem')
       ),
-
-      h('div', {
-        style: {
-          marginTop: 'var(--s-5)', padding: 'var(--s-3)',
-          background: 'var(--n-100)', borderRadius: 'var(--r-md)',
-          fontSize: '13px', color: 'var(--salon-muted)',
-        }
-      }, 'A confirmação final é feita pelo salão. A abertura do WhatsApp não confirma automaticamente o agendamento.'),
-
+      h('div', { style: { marginTop: 'var(--s-5)', padding: 'var(--s-3)', background: 'var(--n-100)', borderRadius: 'var(--r-md)', fontSize: '13px', color: 'var(--salon-muted)' } },
+        'A confirmação final é feita pelo salão. A abertura do WhatsApp não confirma automaticamente o agendamento.'),
       h('a', { class: 'btn btn--secondary', href: '#/', style: { marginTop: 'var(--s-4)' } }, 'Voltar ao início')
     ));
   }

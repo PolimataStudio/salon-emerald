@@ -136,19 +136,23 @@ function openOpenModal({ tenantId, onSaved }) {
     title: 'Abrir caixa', body: form,
     actions: [
       { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
-      { label: 'Abrir', className: 'btn--primary', onClick: async () => {
-        if (!form.reportValidity()) return;
-        const fd = new FormData(form);
-        try {
-          await sb.from('cash_registers').insert({
-            tenant_id: tenantId, status: 'open',
-            opening_amount: Number(fd.get('opening_amount') || 0),
-            opened_at: new Date().toISOString(),
-          });
-          toastSuccess('Caixa aberto.');
-          modal.close(); onSaved?.();
-        } catch (e) { toastError(e.message || 'Falha ao abrir.'); }
-      }}
+      {
+        label: 'Abrir', className: 'btn--primary', onClick: async () => {
+          if (!form.reportValidity()) return;
+          const fd = new FormData(form);
+          try {
+            const payload = {
+              status: 'open',
+              opening_amount: Number(fd.get('opening_amount') || 0),
+            };
+            if (tenantId) payload.tenant_id = tenantId;
+            const { error } = await sb.from('cash_registers').insert(payload);
+            if (error) throw new Error(error.message);
+            toastSuccess('Caixa aberto.');
+            modal.close(); onSaved?.();
+          } catch (e) { toastError(e.message || 'Falha ao abrir.'); }
+        }
+      }
     ]
   });
 }
@@ -163,21 +167,24 @@ function openMovementModal({ register, type, onSaved }) {
     title: type === 'sangria' ? 'Sangria (saída)' : 'Suprimento (entrada)', body: form,
     actions: [
       { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
-      { label: 'Registrar', className: 'btn--primary', onClick: async () => {
-        if (!form.reportValidity()) return;
-        const fd = new FormData(form);
-        try {
-          await sb.from('cash_movements').insert({
-            tenant_id: register.tenant_id,
-            cash_register_id: register.id, type,
-            amount: Number(fd.get('amount') || 0),
-            notes: fd.get('notes') || null,
-            created_at: new Date().toISOString(),
-          });
-          toastSuccess('Movimento registrado.');
-          modal.close(); onSaved?.();
-        } catch (e) { toastError(e.message || 'Falha ao registrar.'); }
-      }}
+      {
+        label: 'Registrar', className: 'btn--primary', onClick: async () => {
+          if (!form.reportValidity()) return;
+          const fd = new FormData(form);
+          try {
+            const payload = {
+              cash_register_id: register.id, type,
+              amount: Number(fd.get('amount') || 0),
+              notes: fd.get('notes') || null,
+            };
+            if (register.tenant_id) payload.tenant_id = register.tenant_id;
+            const { error } = await sb.from('cash_movements').insert(payload);
+            if (error) throw new Error(error.message);
+            toastSuccess('Movimento registrado.');
+            modal.close(); onSaved?.();
+          } catch (e) { toastError(e.message || 'Falha ao registrar.'); }
+        }
+      }
     ]
   });
 }
@@ -192,19 +199,22 @@ function openCloseModal({ register, onSaved }) {
     title: 'Fechar caixa', body: form,
     actions: [
       { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
-      { label: 'Fechar caixa', className: 'btn--danger', onClick: async () => {
-        if (!form.reportValidity()) return;
-        const fd = new FormData(form);
-        try {
-          await sb.from('cash_registers').eq('id', register.id).update({
-            status: 'closed',
-            closing_amount: Number(fd.get('closing_amount') || 0),
-            closed_at: new Date().toISOString(),
-          });
-          toastSuccess('Caixa fechado.');
-          modal.close(); onSaved?.();
-        } catch (e) { toastError(e.message || 'Falha ao fechar.'); }
-      }}
+      {
+        label: 'Fechar caixa', className: 'btn--danger', onClick: async () => {
+          if (!form.reportValidity()) return;
+          const fd = new FormData(form);
+          try {
+            const { error } = await sb.from('cash_registers').update({
+              status: 'closed',
+              closing_amount: Number(fd.get('closing_amount') || 0),
+              closed_at: new Date().toISOString(),
+            }).eq('id', register.id);
+            if (error) throw new Error(error.message);
+            toastSuccess('Caixa fechado.');
+            modal.close(); onSaved?.();
+          } catch (e) { toastError(e.message || 'Falha ao fechar.'); }
+        }
+      }
     ]
   });
 }

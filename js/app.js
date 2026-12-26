@@ -21,7 +21,6 @@ import { renderCommissions } from './pages/admin/commissions.js';
 import { renderReports } from './pages/admin/reports.js';
 import { renderSettings } from './pages/admin/settings.js';
 
-// Routes: public
 route('/', () => renderHome());
 route('/planos', () => renderPlans());
 route('/entrar', () => renderLogin());
@@ -31,11 +30,8 @@ route('/redefinir', () => { toastInfo('Fluxo de redefinição: configure o Supab
 route('/termos', () => renderLegal(null, 'termos'));
 route('/privacidade', () => renderLegal(null, 'privacidade'));
 route('/cookies', () => renderLegal(null, 'cookies'));
-
-// Public booking
 route('/agendar/:slug', ({ slug }) => renderBookingPublic(null, { slug }));
 
-// Admin (require auth)
 route('/app/onboarding', () => { const u = requireAuth(); if (u) renderOnboarding(null, { user: u }); });
 route('/app/dashboard', () => { const u = requireAuth(); if (u) renderDashboard(null, { user: u }); });
 route('/app/agenda', (params) => { const u = requireAuth(); if (u) renderAgenda(null, { user: u, params }); });
@@ -48,12 +44,10 @@ route('/app/comissoes', () => { const u = requireAuth(); if (u) renderCommission
 route('/app/relatorios', () => { const u = requireAuth(); if (u) renderReports(null, { user: u }); });
 route('/app/configuracoes', () => { const u = requireAuth(); if (u) renderSettings(null, { user: u }); });
 
-// PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
-// Boot — sem auto-login, sem modo demonstração.
 (async () => {
   await initAuth();
   if (!isConfigured()) {

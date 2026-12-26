@@ -62,7 +62,7 @@ function openClientModal({ client, onSaved }) {
           };
           try {
             if (isEdit) {
-              const { error } = await sb.from('clients').eq('id', client.id).update(payload);
+              const { error } = await sb.from('clients').update(payload).eq('id', client.id);
               if (error) throw new Error(error.message);
             } else {
               const { error } = await sb.from('clients').insert(payload);

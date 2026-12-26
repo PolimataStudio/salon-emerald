@@ -36,7 +36,7 @@ export async function renderOrders(root, { user }) {
           h('tbody', {}, sorted.map(o => {
             const oi = itemsByOrder.get(o.id) || [];
             return h('tr', {},
-              h('td', {}, formatDateBR(o.created_at, { day: '2-digit', month: '2-digit' }) + ' ' + formatTimeBR(o.created_at)),
+              h('td', {}, (o.created_at ? formatDateBR(o.created_at, { day: '2-digit', month: '2-digit' }) + ' ' + formatTimeBR(o.created_at) : '—')),
               h('td', {}, o.client_name || '—'),
               h('td', {}, oi.length ? oi.map(i => i.name).join(', ') : '—'),
               h('td', { style: { fontWeight: 700 } }, currency(o.total || 0)),
@@ -68,20 +68,23 @@ function openNewOrder({ tenantId, onSaved }) {
     title: 'Nova comanda', body: form,
     actions: [
       { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
-      { label: 'Criar', className: 'btn--primary', onClick: async () => {
-        if (!form.reportValidity()) return;
-        const fd = new FormData(form);
-        try {
-          await sb.from('orders').insert({
-            tenant_id: tenantId,
-            client_name: fd.get('client_name'),
-            status: 'open', subtotal: 0, discount: 0, total: 0,
-            created_at: new Date().toISOString(),
-          });
-          toastSuccess('Comanda criada.');
-          modal.close(); onSaved?.();
-        } catch (e) { toastError(e.message || 'Falha ao criar.'); }
-      }}
+      {
+        label: 'Criar', className: 'btn--primary', onClick: async () => {
+          if (!form.reportValidity()) return;
+          const fd = new FormData(form);
+          try {
+            const payload = {
+              client_name: fd.get('client_name'),
+              status: 'open', subtotal: 0, discount: 0, total: 0,
+            };
+            if (tenantId) payload.tenant_id = tenantId;
+            const { error } = await sb.from('orders').insert(payload);
+            if (error) throw new Error(error.message || 'Falha ao criar.');
+            toastSuccess('Comanda criada.');
+            modal.close(); onSaved?.();
+          } catch (e) { toastError(e.message || 'Falha ao criar.'); }
+        }
+      }
     ]
   });
 }
@@ -102,7 +105,8 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
   }
   async function saveOrderTotals() {
     const { subtotal, total } = recalc();
-    await sb.from('orders').eq('id', order.id).update({ subtotal, discount, total });
+    const { error } = await sb.from('orders').update({ subtotal, discount, total }).eq('id', order.id);
+    if (error) throw new Error(error.message);
   }
   function drawItems() {
     itemsEl.innerHTML = '';
@@ -120,7 +124,8 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
             h('strong', {}, currency(i.total)),
             isOpen ? h('button', { class: 'btn btn--tertiary btn--sm', type: 'button', onClick: async () => {
               try {
-                await sb.from('order_items').eq('id', i.id).delete();
+                const { error } = await sb.from('order_items').delete().eq('id', i.id);
+                if (error) throw new Error(error.message);
                 currentItems = currentItems.filter(x => x.id !== i.id);
                 await saveOrderTotals();
                 drawItems(); drawTotals();
@@ -156,13 +161,15 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
       if (!sid) { toastError('Selecione um serviço.'); return; }
       const svc = services.find(s => s.id === sid);
       try {
-        const { data } = await sb.from('order_items').insert({
-          tenant_id: tenantId,
+        const payload = {
           order_id: order.id, service_id: sid, name: svc.name,
           unit_price: Number(svc.price), quantity: 1, total: Number(svc.price),
           professional_id: profSel.value || null,
           commission_pct: svc.commission_pct || 40,
-        });
+        };
+        if (tenantId) payload.tenant_id = tenantId;
+        const { data, error } = await sb.from('order_items').insert(payload);
+        if (error) throw new Error(error.message);
         const inserted = Array.isArray(data) ? data[0] : data;
         currentItems.push(inserted);
         await saveOrderTotals();
@@ -191,19 +198,21 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
         openPaymentModal({ onPaid: async (method) => {
           try {
             const { subtotal, total } = recalc();
-            await sb.from('orders').eq('id', order.id).update({
+            const { error: eOrd } = await sb.from('orders').update({
               status: 'closed', payment_method: method, discount, subtotal, total,
               closed_at: new Date().toISOString(),
-            });
+            }).eq('id', order.id);
+            if (eOrd) throw new Error(eOrd.message);
             const { data: regs } = await sb.from('cash_registers').select();
             const openReg = (regs || []).find(r => r.status === 'open');
             if (openReg) {
-              await sb.from('cash_movements').insert({
-                tenant_id: tenantId,
+              const mov = {
                 cash_register_id: openReg.id, type: 'sale',
                 amount: total, method, notes: `Comanda ${order.id.slice(0, 8)}`,
-                created_at: new Date().toISOString(),
-              });
+              };
+              if (tenantId || openReg.tenant_id) mov.tenant_id = tenantId || openReg.tenant_id;
+              const { error: eMov } = await sb.from('cash_movements').insert(mov);
+              if (eMov) throw new Error(eMov.message);
             }
             toastSuccess('Comanda fechada.');
             modal.close(); onSaved?.();

@@ -26,22 +26,45 @@ export async function renderAgenda(root, { user, params }) {
     h('button', { class: 'btn btn--primary btn--sm', onClick: () => openNewBooking({ services, professionals, date, onCreated: () => renderAgenda(root, { user, params }) }) }, 'Novo agendamento'),
   );
 
+  const nowMs = Date.now();
   const body = dayBookings.length
     ? h('div', { class: 'table-wrap' },
         h('table', { class: 'table' },
           h('thead', {}, h('tr', {},
             h('th', {}, 'Hora'), h('th', {}, 'Cliente'), h('th', {}, 'Serviço'),
-            h('th', {}, 'Profissional'), h('th', {}, 'Status')
+            h('th', {}, 'Profissional'), h('th', {}, 'Status'), h('th', { class: 'col-actions' }, '')
           )),
           h('tbody', {}, dayBookings
             .sort((a, b) => (a.starts_at || '').localeCompare(b.starts_at || ''))
-            .map(b => h('tr', {},
-              h('td', {}, formatTimeBR(b.starts_at)),
-              h('td', {}, b.client_name || b.client_id || '—'),
-              h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
-              h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
-              h('td', {}, h('span', { class: `badge badge--${b.status || 'pending'}` }, b.status || 'pending'))
-            )))
+            .map(b => {
+              const isRequested = b.status === 'requested';
+              const isExpired = isRequested && b.expires_at && new Date(b.expires_at).getTime() < nowMs;
+              const badgeClass = isExpired ? 'cancelled' : (b.status || 'pending');
+              const badgeLabel = isExpired ? 'expirado' : (b.status || 'pending');
+              return h('tr', {},
+                h('td', {}, formatTimeBR(b.starts_at)),
+                h('td', {}, b.client_name || b.client_id || '—'),
+                h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
+                h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
+                h('td', {}, h('span', { class: `badge badge--${badgeClass}` }, badgeLabel)),
+                h('td', { class: 'col-actions' },
+                  isRequested && !isExpired
+                    ? h('button', {
+                        class: 'btn btn--primary btn--sm',
+                        onClick: async () => {
+                          try {
+                            const { error } = await sb.from('bookings').update({ status: 'confirmed' }).eq('id', b.id);
+                            if (error) throw new Error(error.message);
+                            toastSuccess('Agendamento confirmado.');
+                            renderAgenda(root, { user, params });
+                          } catch (e) { toastError(e.message || 'Falha ao confirmar.'); }
+                        }
+                      }, 'Confirmar')
+                    : null
+                )
+              );
+            })
+          )
         )
       )
     : emptyState({
