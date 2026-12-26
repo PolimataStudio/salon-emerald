@@ -15,7 +15,6 @@ import { renderClients } from './pages/admin/clients.js';
 import { renderProfessionals } from './pages/admin/professionals.js';
 import { renderServices } from './pages/admin/services.js';
 import { renderOnboarding } from './pages/admin/onboarding.js';
-import { renderDemo } from './pages/public/demo.js';
 import { renderOrders } from './pages/admin/orders.js';
 import { renderCash } from './pages/admin/cash.js';
 import { renderCommissions } from './pages/admin/commissions.js';
@@ -25,7 +24,6 @@ import { renderSettings } from './pages/admin/settings.js';
 // Routes: public
 route('/', () => renderHome());
 route('/planos', () => renderPlans());
-route('/demonstracao', () => renderDemo());
 route('/entrar', () => renderLogin());
 route('/criar-conta', () => renderSignup());
 route('/recuperar-senha', () => renderRecover());
@@ -55,11 +53,11 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
-// Boot — sem auto-login. O modo demo é acessível explicitamente via #/demonstracao.
+// Boot — sem auto-login, sem modo demonstração.
 (async () => {
   await initAuth();
   if (!isConfigured()) {
-    console.warn('[Emerald] Supabase não configurado. Modo demonstração disponível em #/demonstracao.');
+    console.warn('[Emerald] Supabase não configurado. Defina SUPABASE_URL e SUPABASE_ANON_KEY em js/config.env.js.');
   }
   startRouter();
 })();
