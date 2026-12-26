@@ -1,6 +1,6 @@
 import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
-import { formatDateBR, formatTimeBR, todayISO, addDaysISO } from '../../utils/date.js';
+import { formatDateBR, formatTimeBR, todayISO, addDaysISO, toLocalISO } from '../../utils/date.js';
 import { emptyState } from '../../components/empty.js';
 import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
@@ -17,13 +17,25 @@ export async function renderAgenda(root, { user, params }) {
     sb.from('services').select('*').limit(100),
   ]);
 
-  const dayBookings = (bookings || []).filter(b => (b.starts_at || '').startsWith(date));
+  // Filtra pela data LOCAL do starts_at (timestamptz vem em UTC do Supabase)
+  const dayBookings = (bookings || []).filter(b => {
+    if (!b.starts_at) return false;
+    return toLocalISO(b.starts_at).slice(0, 10) === date;
+  });
+
+  const goToDate = (iso) => { location.hash = `#/app/agenda?date=${iso}`; };
 
   const headerActions = h('div', { style: { display: 'flex', gap: 'var(--s-2)' } },
-    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${addDaysISO(date, -1)}` }, '← Anterior'),
-    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${todayISO()}` }, 'Hoje'),
-    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => location.hash = `#/app/agenda?date=${addDaysISO(date, 1)}` }, 'Próximo →'),
-    h('button', { class: 'btn btn--primary btn--sm', onClick: () => openNewBooking({ services, professionals, date, onCreated: () => renderAgenda(root, { user, params }) }) }, 'Novo agendamento'),
+    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(addDaysISO(date, -1)) }, '← Anterior'),
+    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(todayISO()) }, 'Hoje'),
+    h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(addDaysISO(date, 1)) }, 'Próximo →'),
+    h('button', {
+      class: 'btn btn--primary btn--sm',
+      onClick: () => openNewBooking({
+        services, professionals, date,
+        onCreated: () => renderAgenda(root, { user, params }),
+      })
+    }, 'Novo agendamento'),
   );
 
   const nowMs = Date.now();
@@ -149,6 +161,8 @@ function openNewBooking({ services, professionals, date, onCreated }) {
             if (error) throw new Error(error.message || 'Falha ao agendar.');
             toastSuccess('Agendamento confirmado.');
             modal.close();
+            // Navega para a data do agendamento criado para o usuário ver o registro
+            location.hash = `#/app/agenda?date=${dateStr}`;
             onCreated?.();
           } catch (e) {
             toastError(e.message || 'Falha ao agendar.');

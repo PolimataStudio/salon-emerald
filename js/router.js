@@ -1,4 +1,5 @@
 // Hash-based router. Routes are matched in order. Each route has a render fn.
+// Query string (?date=...&foo=bar) é mesclada em params junto com :param.
 const routes = [];
 let currentCleanup = null;
 
@@ -15,12 +16,19 @@ export function navigate(path, replace = false) {
 
 export function startRouter() {
   const resolve = async () => {
-    const hash = location.hash.replace(/^#/, '') || '/';
-    const path = hash.split('?')[0];
+    const rawHash = location.hash.replace(/^#/, '') || '/';
+    const qIndex = rawHash.indexOf('?');
+    const path = qIndex >= 0 ? rawHash.slice(0, qIndex) : rawHash;
+    const queryString = qIndex >= 0 ? rawHash.slice(qIndex + 1) : '';
+    const query = {};
+    if (queryString) {
+      new URLSearchParams(queryString).forEach((v, k) => { query[k] = v; });
+    }
+
     for (const r of routes) {
       const m = path.match(r.regex);
       if (m) {
-        const params = {};
+        const params = { ...query };
         r.keys.forEach((k, i) => params[k] = decodeURIComponent(m[i + 1]));
         try {
           if (currentCleanup && typeof currentCleanup === 'function') currentCleanup();
