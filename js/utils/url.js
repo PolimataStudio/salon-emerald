@@ -1,17 +1,27 @@
 // js/utils/url.js
-// Constrói a URL pública de agendamento corretamente.
-// Prioriza PUBLIC_URL (definido em js/config.env.js); se ausente,
-// reconstrói a partir do pathname atual (funciona em GH Pages subdiretório).
+// Constrói URLs públicas de forma canônica, preservando subdiretório
+// (GitHub Pages: /salon-emerald/).
+//
+// Prioridade:
+//   1. config.PUBLIC_URL (definido em js/config.env.js ou localStorage)
+//   2. Reconstrução a partir de location.pathname (remove o nome do arquivo)
 import { config } from '../config.js';
 
-export function publicBookingUrl(slug) {
-  let base;
-  if (config.PUBLIC_URL) {
-    base = config.PUBLIC_URL;
-  } else {
-    // Remove o nome do arquivo (ex: index.html) do pathname, mantendo a pasta
+function resolveBase() {
+  let base = (config.PUBLIC_URL || '').trim();
+  if (!base) {
+    // Remove o último segmento (ex.: index.html) mantendo a pasta.
     base = location.origin + location.pathname.replace(/[^/]*$/, '');
   }
-  base = base.replace(/\/$/, '');
-  return `${base}/#/agendar/${slug}`;
+  // Normaliza: remove barras finais.
+  return base.replace(/\/+$/, '');
+}
+
+export function publicBaseUrl() {
+  return resolveBase();
+}
+
+export function publicBookingUrl(slug) {
+  const safeSlug = encodeURIComponent(String(slug || '').trim());
+  return `${resolveBase()}/#/agendar/${safeSlug}`;
 }

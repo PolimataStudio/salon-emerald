@@ -1,6 +1,7 @@
-import { config, isConfigured } from './config.js';
-import { initAuth, authStore, requireAuth } from './core/auth.js';
+import { isConfigured } from './config.js';
+import { initAuth, requireAuth } from './core/auth.js';
 import { startRouter, route, navigate } from './router.js';
+import { toastInfo } from './components/toast.js';
 import { renderHome } from './pages/public/home.js';
 import { renderPlans } from './pages/public/plans.js';
 import { renderLogin } from './pages/public/login.js';
@@ -43,8 +44,6 @@ route('/app/agenda', (params) => { const u = requireAuth(); if (u) renderAgenda(
 route('/app/clientes', () => { const u = requireAuth(); if (u) renderClients(null, { user: u }); });
 route('/app/profissionais', () => { const u = requireAuth(); if (u) renderProfessionals(null, { user: u }); });
 route('/app/servicos', () => { const u = requireAuth(); if (u) renderServices(null, { user: u }); });
-
-// Placeholder routes for modules not yet implemented in this first delivery
 route('/app/atendimentos', () => { const u = requireAuth(); if (u) renderOrders(null, { user: u }); });
 route('/app/caixa', () => { const u = requireAuth(); if (u) renderCash(null, { user: u }); });
 route('/app/comissoes', () => { const u = requireAuth(); if (u) renderCommissions(null, { user: u }); });
@@ -56,17 +55,11 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
 
-// Boot
+// Boot — sem auto-login. O modo demo é acessível explicitamente via #/demonstracao.
 (async () => {
   await initAuth();
   if (!isConfigured()) {
-    console.warn('[Emerald] Supabase não configurado. Rodando em modo demo (dados fictícios).');
-    const current = authStore.get();
-    if (!current.session) {
-      const sb = (await import('./core/supabase.js')).getSupabase();
-      const { data } = await sb.auth.signInWithPassword({ email: 'demo@emerald.local', password: 'demo12345' });
-      if (data?.session) authStore.set({ session: data.session, user: data.session.user, loading: false });
-    }
+    console.warn('[Emerald] Supabase não configurado. Modo demonstração disponível em #/demonstracao.');
   }
   startRouter();
 })();

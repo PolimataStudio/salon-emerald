@@ -3,7 +3,7 @@ import { getSupabase } from '../../core/supabase.js';
 import { currency } from '../../utils/format.js';
 import { emptyState } from '../../components/empty.js';
 import { appShell } from './_shell.js';
-import { toastSuccess } from '../../components/toast.js';
+import { toastSuccess, toastError } from '../../components/toast.js';
 import { publicBookingUrl } from '../../utils/url.js';
 
 export async function renderDashboard(root, { user }) {

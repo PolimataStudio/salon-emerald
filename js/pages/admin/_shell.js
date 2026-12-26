@@ -1,6 +1,7 @@
 import { h } from '../../utils/dom.js';
 import { signOut } from '../../core/auth.js';
 import { navigate } from '../../router.js';
+import { isMock } from '../../core/supabase.js';
 
 const NAV = [
   { key:'dashboard', label:'Painel', href:'#/app/dashboard', icon:'grid' },
@@ -45,10 +46,22 @@ export function appShell({ active, user, title, content, actions }) {
       h('strong', {}, 'Salão Emerald')
     ),
     nav,
-    h('div', { class:'sidebar__foot' },
-      h('div', { style:{ marginBottom:'var(--s-2)' } }, user?.email || ''),
-      h('button', { class:'btn btn--tertiary btn--sm', style:{ color:'#fff', padding:0 }, onClick: async () => { await signOut(); navigate('/'); } }, 'Sair')
-    )
+h('div', { class:'sidebar__foot' },
+  isMock() ? h('div', {
+    style: {
+      marginBottom:'var(--s-2)', padding:'2px 8px',
+      borderRadius:'var(--r-pill)', background:'#FCF2DC',
+      color:'#8A5A0F', fontSize:'11px', fontWeight:700,
+      display:'inline-block', textTransform:'uppercase', letterSpacing:'.04em'
+    }
+  }, 'Modo demo') : null,
+  h('div', { style:{ marginBottom:'var(--s-2)' } }, user?.email || ''),
+  h('button', {
+    class:'btn btn--tertiary btn--sm',
+    style:{ color:'#fff', padding:0 },
+    onClick: async () => { await signOut(); navigate('/'); }
+  }, 'Sair')
+  )
   );
 
   const header = h('header', { class:'app-header' },
