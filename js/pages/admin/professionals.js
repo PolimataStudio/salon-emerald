@@ -8,9 +8,21 @@ import { openModal } from '../../components/modal.js';
 export async function renderProfessionals(root, { user }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
-  const { data: professionals } = await sb.from('professionals').select('*').limit(200);
+  const [{ data: professionals }, { data: tenants }] = await Promise.all([
+    sb.from('professionals').select('*').limit(200),
+    sb.from('tenants').select(),
+  ]);
+  const tenant = tenants?.[0];
+  const activeProfs = (professionals || []).filter(p => (p.status || 'active') === 'active');
 
-  const newBtn = h('button', { class: 'btn btn--primary btn--sm', onClick: () => openModalProfessional({ onSaved: () => renderProfessionals(root, { user }) }) }, 'Novo profissional');
+  const newBtn = h('button', {
+    class: 'btn btn--primary btn--sm',
+    onClick: () => openModalProfessional({
+      tenant,
+      activeCount: activeProfs.length,
+      onSaved: () => renderProfessionals(root, { user }),
+    })
+  }, 'Novo profissional');
 
   const body = (professionals && professionals.length)
     ? h('div', { class: 'grid grid--2' }, professionals.map(p => h('div', { class: 'card' },
@@ -23,14 +35,26 @@ export async function renderProfessionals(root, { user }) {
         title: 'Nenhum profissional cadastrado.',
         text: 'Cadastre sua equipe para começar a agendar.',
         ctaLabel: 'Novo profissional',
-        onCta: () => openModalProfessional({ onSaved: () => renderProfessionals(root, { user }) })
+        onCta: () => openModalProfessional({
+          tenant,
+          activeCount: activeProfs.length,
+          onSaved: () => renderProfessionals(root, { user }),
+        })
       });
 
   mount(app, appShell({ active: 'professionals', user, title: 'Profissionais', actions: newBtn, content: body }));
 }
 
-function openModalProfessional({ onSaved }) {
+function openModalProfessional({ tenant, activeCount = 0, onSaved }) {
   const sb = getSupabase();
+  const status = tenant?.subscription_status || 'active';
+  const trialBlocked = status === 'trial' && activeCount >= 1;
+
+  if (trialBlocked) {
+    toastError('O plano de teste permite até 1 profissional. Escolha um plano para adicionar mais.');
+    return;
+  }
+
   const form = h('form', { class: 'form' },
     h('div', { class: 'field' }, h('label', { class: 'field__label' }, 'Nome'), h('input', { class: 'input', name: 'name', required: true })),
     h('div', { class: 'field' }, h('label', { class: 'field__label' }, 'Especialidades (separadas por vírgula)'), h('input', { class: 'input', name: 'specialties', placeholder: 'corte, coloração' })),
@@ -44,11 +68,14 @@ function openModalProfessional({ onSaved }) {
           if (!form.reportValidity()) return;
           const fd = new FormData(form);
           try {
-            const { error } = await sb.from('professionals').insert({
+            const payload = {
               name: fd.get('name'),
               specialties: (fd.get('specialties') || '').split(',').map(s => s.trim()).filter(Boolean),
               status: 'active',
-            });
+            };
+            if (tenant?.id) payload.tenant_id = tenant.id;
+
+            const { error } = await sb.from('professionals').insert(payload);
             if (error) throw new Error(error.message);
             toastSuccess('Profissional cadastrado.');
             modal.close(); onSaved?.();

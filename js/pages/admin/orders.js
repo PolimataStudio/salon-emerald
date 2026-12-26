@@ -169,6 +169,7 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
         const payload = {
           order_id: order.id,
           service_id: sid,
+          item_type: 'service',
           name: svc.name,
           unit_price: Number(svc.price),
           quantity: 1,
