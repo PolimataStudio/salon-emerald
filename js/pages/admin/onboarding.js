@@ -143,10 +143,12 @@ export function renderOnboarding(root, { user }) {
         if (!tenant.id) throw new Error('Falha ao criar estabelecimento.');
 
         for (const s of state.data.services) {
-          await sb.from('services').insert({ tenant_id: tenant.id, name: s.name, duration_minutes: s.duration_minutes, price: s.price, active: true });
+          const { error } = await sb.from('services').insert({ tenant_id: tenant.id, name: s.name, duration_minutes: s.duration_minutes, price: s.price, active: true });
+          if (error) throw new Error(error.message || 'Erro ao salvar serviço.');
         }
         for (const p of state.data.team) {
-          await sb.from('professionals').insert({ tenant_id: tenant.id, name: p.name, specialties: [], active: true });
+          const { error } = await sb.from('professionals').insert({ tenant_id: tenant.id, name: p.name, specialties: [], status: 'active' });
+          if (error) throw new Error(error.message || 'Erro ao salvar profissional.');
         }
 
         toastSuccess('Salão configurado.');

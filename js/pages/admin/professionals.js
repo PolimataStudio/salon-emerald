@@ -43,11 +43,12 @@ function openModalProfessional({ onSaved }) {
         if (!form.reportValidity()) return;
         const fd = new FormData(form);
         try {
-          await sb.from('professionals').insert({
+          const { error } = await sb.from('professionals').insert({
             name: fd.get('name'),
             specialties: (fd.get('specialties') || '').split(',').map(s => s.trim()).filter(Boolean),
-            active: true,
+            status: 'active',
           });
+          if (error) throw new Error(error.message || 'Erro ao salvar profissional.');
           toastSuccess('Profissional cadastrado.');
           modal.close(); onSaved?.();
         } catch (e) { toastError(e.message || 'Falha ao salvar.'); }
