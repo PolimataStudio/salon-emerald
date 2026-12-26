@@ -13,7 +13,6 @@ export function renderHome(root) {
     ),
   h('nav', { class: 'pub-nav', 'aria-label': 'Principal' },
   h('a', { href: '#/planos' }, 'Planos'),
-  h('a', { href: '#/demonstracao' }, 'Demonstração'),
   h('a', { href: '#/entrar' }, 'Entrar')
   )
   );
@@ -26,7 +25,6 @@ export function renderHome(root) {
         h('p', {}, 'Agenda, comissão, ficha técnica e estoque em uma gestão que acompanha o ritmo do seu salão.'),
         h('div', { class: 'hero__actions' },
           h('a', { class: 'btn btn--primary', href: '#/criar-conta' }, 'Comece grátis'),
-          h('a', { class: 'btn btn--secondary', href: '#/demonstracao' }, 'Ver demonstração')
         )
       ),
       h('div', { class: 'hero__media' },

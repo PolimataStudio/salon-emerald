@@ -2,17 +2,27 @@ import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
 import { appShell } from './_shell.js';
 import { emptyState } from '../../components/empty.js';
-import { currency, percent } from '../../utils/format.js';
-import { formatDateBR } from '../../utils/date.js';
+import { currency } from '../../utils/format.js';
 
 export async function renderCommissions(root, { user }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
-  const [{ data: items }, { data: professionals }, { data: orders }] = await Promise.all([
+  const [{ data: items, error: e1 }, { data: professionals }, { data: orders, error: e3 }] = await Promise.all([
     sb.from('order_items').select(),
     sb.from('professionals').select(),
     sb.from('orders').select(),
   ]);
+
+  if (e1 || e3) {
+    mount(app, appShell({
+      active: 'commissions', user, title: 'Comissões',
+      content: emptyState({
+        title: 'Não foi possível carregar comissões.',
+        text: (e1 || e3).message || 'Verifique suas permissões.',
+      }),
+    }));
+    return;
+  }
 
   const closedOrderIds = new Set((orders || []).filter(o => o.status === 'closed').map(o => o.id));
   const closedItems = (items || []).filter(i => closedOrderIds.has(i.order_id));

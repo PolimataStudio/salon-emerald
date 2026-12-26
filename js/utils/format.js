@@ -13,7 +13,6 @@ export function phoneBR(v = '') {
   if (d.length <= 10) return d.replace(/(\d{2})(\d{4})(\d{0,4})/, '($1) $2-$3').trim();
   return d.replace(/(\d{2})(\d{5})(\d{0,4})/, '($1) $2-$3').trim();
 }
-
 export function phoneE164BR(v = '') {
   const d = String(v).replace(/\D/g, '');
   if (!d) return '';

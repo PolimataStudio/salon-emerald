@@ -7,12 +7,23 @@ import { currency } from '../../utils/format.js';
 export async function renderReports(root, { user }) {
   const app = root || document.getElementById('app');
   const sb = getSupabase();
-  const [{ data: orders }, { data: items }, { data: services }, { data: professionals }] = await Promise.all([
+  const [{ data: orders, error: e1 }, { data: items }, { data: services }, { data: professionals }] = await Promise.all([
     sb.from('orders').select(),
     sb.from('order_items').select(),
     sb.from('services').select(),
     sb.from('professionals').select(),
   ]);
+
+  if (e1) {
+    mount(app, appShell({
+      active: 'reports', user, title: 'Relatórios',
+      content: emptyState({
+        title: 'Não foi possível carregar relatórios.',
+        text: e1.message || 'Verifique suas permissões.',
+      }),
+    }));
+    return;
+  }
 
   const closed = (orders || []).filter(o => o.status === 'closed');
   const revenue = closed.reduce((s, o) => s + Number(o.total || 0), 0);

@@ -26,51 +26,22 @@ export async function renderAgenda(root, { user, params }) {
     h('button', { class: 'btn btn--primary btn--sm', onClick: () => openNewBooking({ services, professionals, date, onCreated: () => renderAgenda(root, { user, params }) }) }, 'Novo agendamento'),
   );
 
-  const nowMs = Date.now();
   const body = dayBookings.length
     ? h('div', { class: 'table-wrap' },
         h('table', { class: 'table' },
           h('thead', {}, h('tr', {},
-            h('th', {}, 'Hora'),
-            h('th', {}, 'Cliente'),
-            h('th', {}, 'Serviço'),
-            h('th', {}, 'Profissional'),
-            h('th', {}, 'Status'),
-            h('th', { class: 'col-actions' }, '')
+            h('th', {}, 'Hora'), h('th', {}, 'Cliente'), h('th', {}, 'Serviço'),
+            h('th', {}, 'Profissional'), h('th', {}, 'Status')
           )),
           h('tbody', {}, dayBookings
             .sort((a, b) => (a.starts_at || '').localeCompare(b.starts_at || ''))
-            .map(b => {
-              const isRequested = b.status === 'requested';
-              const isExpired = isRequested && b.expires_at && new Date(b.expires_at).getTime() < nowMs;
-              const badgeClass = isExpired ? 'cancelled' : (b.status || 'pending');
-              const badgeLabel = isExpired ? 'expirado' : (b.status || 'pending');
-
-              return h('tr', {},
-                h('td', {}, formatTimeBR(b.starts_at)),
-                h('td', {}, b.client_name || b.client_id || '—'),
-                h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
-                h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
-                h('td', {}, h('span', { class: `badge badge--${badgeClass}` }, badgeLabel)),
-                h('td', { class: 'col-actions' },
-                  isRequested && !isExpired
-                    ? h('button', {
-                        class: 'btn btn--primary btn--sm',
-                        onClick: async () => {
-                          try {
-                            await sb.from('bookings').eq('id', b.id).update({ status: 'confirmed' });
-                            toastSuccess('Agendamento confirmado.');
-                            renderAgenda(root, { user, params });
-                          } catch (e) {
-                            toastError(e.message || 'Falha ao confirmar.');
-                          }
-                        }
-                      }, 'Confirmar')
-                    : null
-                )
-              );
-            })
-          )
+            .map(b => h('tr', {},
+              h('td', {}, formatTimeBR(b.starts_at)),
+              h('td', {}, b.client_name || b.client_id || '—'),
+              h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
+              h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
+              h('td', {}, h('span', { class: `badge badge--${b.status || 'pending'}` }, b.status || 'pending'))
+            )))
         )
       )
     : emptyState({
@@ -128,24 +99,39 @@ function openNewBooking({ services, professionals, date, onCreated }) {
     body: form,
     actions: [
       { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
-      { label: 'Confirmar', className: 'btn--primary', onClick: async () => {
-        if (!form.reportValidity()) return;
-        const fd = new FormData(form);
-        try {
-          await sb.from('bookings').insert({
-            client_name: fd.get('client_name'),
-            client_phone: fd.get('client_phone'),
-            service_id: fd.get('service_id'),
-            professional_id: fd.get('professional_id') || null,
-            starts_at: `${fd.get('date')}T${fd.get('time')}:00`,
-            status: 'confirmed',
-            source: 'admin',
-          });
-          toastSuccess('Agendamento confirmado.');
-          modal.close();
-          onCreated?.();
-        } catch (e) { toastError(e.message || 'Falha ao agendar.'); }
-      }}
+      {
+        label: 'Confirmar', className: 'btn--primary', onClick: async () => {
+          if (!form.reportValidity()) return;
+          const fd = new FormData(form);
+          const serviceId = fd.get('service_id');
+          const svc = (services || []).find(s => s.id === serviceId);
+          if (!svc) { toastError('Serviço inválido.'); return; }
+
+          const dateStr = fd.get('date');
+          const timeStr = fd.get('time');
+          const start = new Date(`${dateStr}T${timeStr}:00`);
+          const end = new Date(start.getTime() + Number(svc.duration_minutes || 30) * 60000);
+
+          try {
+            const { error } = await sb.from('bookings').insert({
+              client_name: fd.get('client_name'),
+              client_phone: fd.get('client_phone') || null,
+              service_id: serviceId,
+              professional_id: fd.get('professional_id') || null,
+              starts_at: start.toISOString(),
+              ends_at: end.toISOString(),
+              status: 'confirmed',
+              source: 'admin',
+            });
+            if (error) throw new Error(error.message || 'Falha ao agendar.');
+            toastSuccess('Agendamento confirmado.');
+            modal.close();
+            onCreated?.();
+          } catch (e) {
+            toastError(e.message || 'Falha ao agendar.');
+          }
+        }
+      }
     ]
   });
 }

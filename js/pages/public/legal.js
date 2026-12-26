@@ -8,7 +8,6 @@ export function renderLegal(root, kind = 'termos') {
       h('a', { class:'pub-header__brand', href:'#/' }, h('img', { src:'./assets/logo/salon-emerald.svg', alt:'' }), h('strong', {}, 'Salão Emerald')),
 h('nav', { class:'pub-nav', 'aria-label':'Principal' },
   h('a', { href:'#/planos' }, 'Planos'),
-  h('a', { href:'#/demonstracao' }, 'Demonstração'),
   h('a', { href:'#/entrar' }, 'Entrar')
 ),
     h('main', { class:'pub-main', style:{ padding:'var(--s-10) var(--s-6)' } },

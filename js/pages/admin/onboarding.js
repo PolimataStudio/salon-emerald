@@ -82,24 +82,10 @@ export function renderOnboarding(root, { user }) {
     return h('div', {},
       h('h2', { style:{ marginBottom:'var(--s-4)' } }, 'Equipe'),
       list,
-      h('button', {
-        class: 'btn btn--secondary btn--sm',
-        type: 'button',
-        style: { marginTop: 'var(--s-3)' },
-        onClick: () => {
-          if (state.data.team.length >= 1) {
-            toastError('O plano de teste permite até 1 profissional. Você poderá adicionar mais após escolher um plano.');
-            return;
-          }
-          const name = prompt('Nome da profissional');
-          if (!name) return;
-          state.data.team.push({ name });
-          renderList();
-        }
-      }, '+ Adicionar profissional'),
-      h('p', {
-        style: { fontSize: '12px', color: 'var(--salon-muted)', marginTop: 'var(--s-2)' }
-      }, 'Plano de teste: até 1 profissional. Serviços ilimitados.')
+      h('button', { class:'btn btn--secondary btn--sm', type:'button', style:{ marginTop:'var(--s-3)' }, onClick:() => {
+        const name = prompt('Nome da profissional'); if (!name) return;
+        state.data.team.push({ name }); renderList();
+      } }, '+ Adicionar profissional')
     );
   }
   function stepLink() {

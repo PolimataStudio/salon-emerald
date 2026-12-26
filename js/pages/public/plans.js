@@ -43,7 +43,6 @@ export function renderPlans(root) {
     ),
     h('nav', { class: 'pub-nav', 'aria-label': 'Principal' },
       h('a', { href: '#/planos' }, 'Planos'),
-      h('a', { href: '#/demonstracao' }, 'Demonstração'),
       h('a', { href: '#/entrar' }, 'Entrar')
     )
   );
