@@ -1,5 +1,6 @@
 import { h, mount } from '../../utils/dom.js';
 import { currency } from '../../utils/format.js';
+import { initExitIntent } from '../../components/exitIntent.js';
 
 const PLANS = [
   {
@@ -60,7 +61,8 @@ export function renderPlans(root) {
     )
   );
 
-  mount(app, header, h('main', {}, plans));
+    mount(app, header, h('main', {}, plans));
+  return initExitIntent();
 }
 
 function planCard(p) {

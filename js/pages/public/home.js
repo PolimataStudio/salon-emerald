@@ -1,4 +1,5 @@
 import { h, mount } from '../../utils/dom.js';
+import { initExitIntent } from '../../components/exitIntent.js';
 
 const HERO_IMAGE = 'https://images.unsplash.com/photo-1560066984-138dadb4c035?auto=format&fit=crop&w=1200&q=70';
 const SECTION_IMAGE = 'https://images.unsplash.com/photo-1521590832167-7bcbfaa6381f?auto=format&fit=crop&w=1200&q=70';
@@ -87,7 +88,9 @@ export function renderHome(root) {
   )
 );
 
-mount(app, header, h('main', {}, hero, features, showSection, trialSection), footer);
+  mount(app, header, h('main', {}, hero, features, showSection, trialSection), footer);
+  return initExitIntent();
+}
 
 function feature(title, text) {
   return h('article', { class: 'feature' },
@@ -105,4 +108,4 @@ function benefit(title, text) {
       h('p', {}, text)
     )
   );
-  }}
+  }

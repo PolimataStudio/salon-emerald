@@ -3,14 +3,15 @@
 export const config = {
   SUPABASE_URL: window.__EMERALD_ENV__?.SUPABASE_URL || localStorage.getItem('emerald.sb.url') || '',
   SUPABASE_ANON_KEY: window.__EMERALD_ENV__?.SUPABASE_ANON_KEY || localStorage.getItem('emerald.sb.key') || '',
-  // Importante: default vazio para permitir que url.js reconstrua a base a partir
-  // de location.pathname (funciona em subdiretórios como GitHub Pages).
   PUBLIC_URL: window.__EMERALD_ENV__?.PUBLIC_URL || localStorage.getItem('emerald.publicUrl') || '',
   CURRENCY: 'BRL',
   LOCALE: 'pt-BR',
   TIMEZONE_DEFAULT: 'America/Sao_Paulo',
   BOOKING_INTERVALS: [10, 15, 20, 30, 60],
   PENDING_TTL_MINUTES: 15,
+  APP_VERSION: '1.0.0',
+  SUPPORT_WHATSAPP: window.__EMERALD_ENV__?.SUPPORT_WHATSAPP || '',
+  SUPPORT_EMAIL: window.__EMERALD_ENV__?.SUPPORT_EMAIL || '',
 };
 
 export function isConfigured() {

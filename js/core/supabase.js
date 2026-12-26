@@ -87,6 +87,7 @@ function createMockClient() {
       payments: [], schedules: [], time_off: [], resources: [],
       commissions: [], commission_rules: [],
       audit_logs: [],
+      support_requests: [],
     };
   }
 
@@ -99,7 +100,7 @@ function createMockClient() {
   }
   function saveState() {
     try {
-      const keys = ['session','users','tenants','units','professionals','services','clients','bookings','orders','order_items','cash_registers','cash_movements','payments','schedules','time_off','resources','commissions','commission_rules','audit_logs'];
+            const keys = ['session','users','tenants','units','professionals','services','clients','bookings','orders','order_items','cash_registers','cash_movements','payments','schedules','time_off','resources','commissions','commission_rules','audit_logs','support_requests'];
       const out = {};
       keys.forEach(k => out[k] = store[k]);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(out));
@@ -108,9 +109,9 @@ function createMockClient() {
 
   const store = loadState();
   const listeners = new Map();
-  const TENANT_TABLES = new Set([
+    const TENANT_TABLES = new Set([
     'units','services','professionals','clients','bookings','orders','cash_registers',
-    'payments','commissions','commission_rules','schedules','time_off','resources','audit_logs'
+    'payments','commissions','commission_rules','schedules','time_off','resources','audit_logs','support_requests'
   ]);
 
   function effectiveStatus(tenant) {
@@ -453,6 +454,63 @@ function createMockClient() {
           marketing_consent: !!c.marketing_consent,
         }));
       return { data: { date: today, timezone: tz, birthdays }, error: null };
+    }
+        if (name === 'create_support_request') {
+      const tid = currentTenantId();
+      if (!tid) return { data: { error: 'UNAUTHENTICATED' }, error: null };
+      const subject = String(args?.p_subject || '').trim();
+      const description = String(args?.p_description || '').trim();
+      if (!subject) return { data: { error: 'INVALID_SUBJECT' }, error: null };
+      if (!description) return { data: { error: 'INVALID_DESCRIPTION' }, error: null };
+
+      store.support_requests = store.support_requests || [];
+      const now = new Date();
+      const ymd = now.toISOString().slice(0, 10).replace(/-/g, '');
+      let protocol;
+      do {
+        protocol = `SUP-${ymd}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+      } while (store.support_requests.some(r => r.protocol === protocol));
+
+      const row = {
+        id: 'sr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        protocol,
+        tenant_id: tid,
+        user_id: store.session?.user?.id || null,
+        subject,
+        category: String(args?.p_category || 'outro'),
+        description,
+        module: args?.p_module || null,
+        priority: String(args?.p_priority || 'normal'),
+        status: 'open',
+        contact_extra: args?.p_contact_extra || null,
+        created_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      };
+      store.support_requests.push(row);
+
+      store.audit_logs = store.audit_logs || [];
+      store.audit_logs.push({
+        id: 'aud-' + Date.now(),
+        tenant_id: tid,
+        user_id: store.session?.user?.id || null,
+        action: 'support_request_created',
+        entity: 'support_requests',
+        entity_ids: [row.id],
+        quantity: 1,
+        reason: subject,
+        result: { protocol, category: row.category, priority: row.priority },
+        created_at: row.created_at,
+      });
+
+      saveState();
+      emit('support_requests', store.support_requests);
+      return { data: {
+        ok: true,
+        id: row.id,
+        protocol: row.protocol,
+        status: row.status,
+        created_at: row.created_at,
+      }, error: null };
     }
     return { data: null, error: { message: 'RPC não implementada em demo: ' + name } };
   };
