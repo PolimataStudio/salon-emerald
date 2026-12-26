@@ -82,10 +82,24 @@ export function renderOnboarding(root, { user }) {
     return h('div', {},
       h('h2', { style:{ marginBottom:'var(--s-4)' } }, 'Equipe'),
       list,
-      h('button', { class:'btn btn--secondary btn--sm', type:'button', style:{ marginTop:'var(--s-3)' }, onClick:() => {
-        const name = prompt('Nome da profissional'); if (!name) return;
-        state.data.team.push({ name }); renderList();
-      } }, '+ Adicionar profissional')
+      h('button', {
+        class: 'btn btn--secondary btn--sm',
+        type: 'button',
+        style: { marginTop: 'var(--s-3)' },
+        onClick: () => {
+          if (state.data.team.length >= 1) {
+            toastError('O plano de teste permite até 1 profissional. Você poderá adicionar mais após escolher um plano.');
+            return;
+          }
+          const name = prompt('Nome da profissional');
+          if (!name) return;
+          state.data.team.push({ name });
+          renderList();
+        }
+      }, '+ Adicionar profissional'),
+      h('p', {
+        style: { fontSize: '12px', color: 'var(--salon-muted)', marginTop: 'var(--s-2)' }
+      }, 'Plano de teste: até 1 profissional. Serviços ilimitados.')
     );
   }
   function stepLink() {
@@ -113,19 +127,20 @@ export function renderOnboarding(root, { user }) {
         const userId = sess?.session?.user?.id;
         if (!userId) throw new Error('Sessão inválida.');
 
-const { data: result, error: rpcErr } = await sb.rpc('create_tenant_for_current_user', {
-  p_name: state.data.name,
-  p_slug: state.data.slug || slugify(state.data.name),
-  p_open: state.data.open,
-  p_close: state.data.close,
-  p_interval: 30,
-});
-if (rpcErr) throw rpcErr;
-if (result?.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
-if (result?.error === 'ALREADY_HAS_TENANT') throw new Error('Sua conta já possui um salão.');
-if (result?.error) throw new Error(result.error);
-const tenant = { id: result.tenant_id, slug: result.slug };
-if (!tenant.id) throw new Error('Falha ao criar estabelecimento.');
+        const { data: result, error: rpcErr } = await sb.rpc('create_tenant_for_current_user', {
+          p_name: state.data.name,
+          p_slug: state.data.slug || slugify(state.data.name),
+          p_open: state.data.open,
+          p_close: state.data.close,
+          p_interval: 30,
+        });
+        if (rpcErr) throw rpcErr;
+        if (result?.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
+        if (result?.error === 'ALREADY_HAS_TENANT') throw new Error('Sua conta já possui um salão.');
+        if (result?.error === 'SLUG_TAKEN') throw new Error('Este link público já está em uso. Escolha outro nome.');
+        if (result?.error) throw new Error(result.error);
+        const tenant = { id: result.tenant_id, slug: result.slug };
+        if (!tenant.id) throw new Error('Falha ao criar estabelecimento.');
 
         for (const s of state.data.services) {
           await sb.from('services').insert({ tenant_id: tenant.id, name: s.name, duration_minutes: s.duration_minutes, price: s.price, active: true });

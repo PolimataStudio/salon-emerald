@@ -11,12 +11,11 @@ export function renderHome(root) {
       h('img', { src: './assets/logo/salon-emerald.svg', alt: '' }),
       h('strong', {}, 'Salão Emerald')
     ),
-    h('nav', { class: 'pub-nav', 'aria-label': 'Principal' },
-      h('a', { href: '#/planos' }, 'Planos'),
-      h('a', { href: '#/demonstracao' }, 'Demonstração'),
-      h('a', { href: '#/entrar' }, 'Entrar'),
-      h('a', { class: 'btn btn--primary btn--sm', href: '#/criar-conta' }, 'Começar grátis')
-    )
+  h('nav', { class: 'pub-nav', 'aria-label': 'Principal' },
+  h('a', { href: '#/planos' }, 'Planos'),
+  h('a', { href: '#/demonstracao' }, 'Demonstração'),
+  h('a', { href: '#/entrar' }, 'Entrar')
+  )
   );
 
   const hero = h('section', { class: 'hero' },
@@ -26,7 +25,7 @@ export function renderHome(root) {
         h('h1', {}, 'Seu salão, sem planilha.'),
         h('p', {}, 'Agenda, comissão, ficha técnica e estoque em uma gestão que acompanha o ritmo do seu salão.'),
         h('div', { class: 'hero__actions' },
-          h('a', { class: 'btn btn--primary', href: '#/criar-conta' }, 'Testar o Salão Emerald'),
+          h('a', { class: 'btn btn--primary', href: '#/criar-conta' }, 'Comece grátis'),
           h('a', { class: 'btn btn--secondary', href: '#/demonstracao' }, 'Ver demonstração')
         )
       ),
@@ -66,8 +65,31 @@ export function renderHome(root) {
     )
   );
 
-  mount(app, header, h('main', {}, hero, features, showSection), footer);
-}
+  const trialSection = h('section', { class: 'section' },
+  h('div', { class: 'pub-main' },
+    h('div', { class: 'trial-cta' },
+      h('div', { class: 'trial-cta__eyebrow' }, '72 horas grátis'),
+      h('h2', { class: 'section__title' }, 'Seu salão merece uma rotina mais organizada.'),
+      h('p', { class: 'section__sub' },
+        'Comece gratuitamente e descubra como é administrar seus agendamentos, profissionais e clientes em um só lugar. Experimente o Salão Emerald por 72 horas e veja a diferença na prática.'
+      ),
+      h('div', { class: 'trial-cta__benefits' },
+        benefit('Até 1 profissional', 'Comece com sua equipe atual e expanda depois.'),
+        benefit('Até 5 clientes', 'Cadastre suas primeiras clientes e organize o atendimento.'),
+        benefit('Serviços sem limite', 'Monte seu catálogo completo desde o primeiro dia.')
+      ),
+      h('div', { class: 'trial-cta__actions' },
+        h('a', { class: 'btn btn--primary', href: '#/criar-conta' }, 'Começar grátis'),
+        h('a', { class: 'btn btn--secondary', href: '#/planos' }, 'Ver planos')
+      ),
+      h('p', { class: 'trial-cta__fineprint' },
+        'Sem cartão de crédito. Sem cobrança automática. Seus dados ficam preservados após o teste.'
+      )
+    )
+  )
+);
+
+mount(app, header, h('main', {}, hero, features, showSection, trialSection), footer);
 
 function feature(title, text) {
   return h('article', { class: 'feature' },
@@ -76,3 +98,13 @@ function feature(title, text) {
     h('p', {}, text)
   );
 }
+
+function benefit(title, text) {
+  return h('div', { class: 'trial-cta__benefit' },
+    h('div', { class: 'trial-cta__benefit-icon', html: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l4 4L19 6"/></svg>` }),
+    h('div', { class: 'trial-cta__benefit-text' },
+      h('strong', {}, title),
+      h('p', {}, text)
+    )
+  );
+  }}

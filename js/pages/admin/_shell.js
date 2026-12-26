@@ -1,7 +1,7 @@
 import { h } from '../../utils/dom.js';
 import { signOut } from '../../core/auth.js';
 import { navigate } from '../../router.js';
-import { isMock } from '../../core/supabase.js';
+import { getSupabase, isMock } from '../../core/supabase.js';
 
 const NAV = [
   { key:'dashboard', label:'Painel', href:'#/app/dashboard', icon:'grid' },
@@ -29,6 +29,21 @@ const ICONS = {
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
 };
 
+const BADGE_BASE = {
+  marginBottom: 'var(--s-2)',
+  padding: '2px 8px',
+  borderRadius: 'var(--r-pill)',
+  fontSize: '11px',
+  fontWeight: 700,
+  display: 'inline-block',
+  textTransform: 'uppercase',
+  letterSpacing: '.04em',
+};
+
+function badge(text, bg, color) {
+  return h('div', { style: { ...BADGE_BASE, background: bg, color } }, text);
+}
+
 export function appShell({ active, user, title, content, actions }) {
   const nav = h('nav', { class:'sidebar__nav', 'aria-label':'Navegação principal' },
     NAV.map(item => h('a', {
@@ -40,28 +55,34 @@ export function appShell({ active, user, title, content, actions }) {
     ))
   );
 
+  // Rodapé do sidebar: criado sincronamente com email + Sair.
+  // O badge é inserido na posição inicial (antes do email):
+  //   - Modo demo: síncrono (isMock())
+  //   - Trial/inativo em produção: assíncrono (resolveBadge())
+  const foot = h('div', { class:'sidebar__foot' },
+    h('div', { style:{ marginBottom:'var(--s-2)' } }, user?.email || ''),
+    h('button', {
+      class:'btn btn--tertiary btn--sm',
+      style:{ color:'#fff', padding:0 },
+      onClick: async () => { await signOut(); navigate('/'); }
+    }, 'Sair')
+  );
+
+  if (isMock()) {
+    foot.insertBefore(badge('Modo demo', '#FCF2DC', '#8A5A0F'), foot.firstChild);
+  } else {
+    resolveBadge()
+      .then(b => { if (b) foot.insertBefore(b, foot.firstChild); })
+      .catch(() => {});
+  }
+
   const sidebar = h('aside', { class:'sidebar' },
     h('a', { class:'sidebar__brand', href:'#/app/dashboard' },
       h('img', { src:'./assets/logo/salon-emerald.svg', alt:'' }),
       h('strong', {}, 'Salão Emerald')
     ),
     nav,
-h('div', { class:'sidebar__foot' },
-  isMock() ? h('div', {
-    style: {
-      marginBottom:'var(--s-2)', padding:'2px 8px',
-      borderRadius:'var(--r-pill)', background:'#FCF2DC',
-      color:'#8A5A0F', fontSize:'11px', fontWeight:700,
-      display:'inline-block', textTransform:'uppercase', letterSpacing:'.04em'
-    }
-  }, 'Modo demo') : null,
-  h('div', { style:{ marginBottom:'var(--s-2)' } }, user?.email || ''),
-  h('button', {
-    class:'btn btn--tertiary btn--sm',
-    style:{ color:'#fff', padding:0 },
-    onClick: async () => { await signOut(); navigate('/'); }
-  }, 'Sair')
-  )
+    foot
   );
 
   const header = h('header', { class:'app-header' },
@@ -79,4 +100,25 @@ h('div', { class:'sidebar__foot' },
   );
 
   return h('div', { class:'app-shell' }, sidebar, h('div', { class:'app-main' }, header, main), mobileNav);
+}
+
+async function resolveBadge() {
+  try {
+    const sb = getSupabase();
+    const { data: tenants } = await sb.from('tenants').select();
+    const tenant = tenants?.[0];
+    if (!tenant) return null;
+    const status = tenant.subscription_status || 'active';
+    if (status === 'active') return null;
+    if (status === 'trial') {
+      if (!tenant.trial_ends_at) return null;
+      const msLeft = new Date(tenant.trial_ends_at).getTime() - Date.now();
+      if (msLeft <= 0) return badge('Teste expirado', '#FDECEA', '#B42318');
+      const hrs = Math.ceil(msLeft / (60 * 60 * 1000));
+      return badge(`Teste · ${hrs}h`, '#E0ECF7', '#1E4F7A');
+    }
+    return badge('Inativo', '#FDECEA', '#B42318');
+  } catch (e) {
+    return null;
+  }
 }

@@ -25,11 +25,11 @@ export function renderDemo(root) {
       h('img', { src: './assets/logo/salon-emerald.svg', alt: '' }),
       h('strong', {}, 'Salão Emerald')
     ),
-    h('nav', { class: 'pub-nav' },
-      h('a', { href: '#/planos' }, 'Planos'),
-      h('a', { href: '#/entrar' }, 'Entrar'),
-      h('a', { class: 'btn btn--primary btn--sm', href: '#/criar-conta' }, 'Começar grátis')
-    )
+h('nav', { class: 'pub-nav', 'aria-label': 'Principal' },
+  h('a', { href: '#/planos' }, 'Planos'),
+  h('a', { href: '#/demonstracao' }, 'Demonstração'),
+  h('a', { href: '#/entrar' }, 'Entrar')
+  )
   );
 
   const content = h('main', { class: 'pub-main', style: { padding: 'var(--s-10) 0' } },

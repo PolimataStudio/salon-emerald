@@ -13,6 +13,7 @@ export async function renderDashboard(root, { user }) {
   const { data: tenants } = await sb.from('tenants').select();
   const tenant = tenants?.[0];
   if (!tenant) { location.hash = '#/app/onboarding'; return; }
+  const banner = trialBanner(tenant);
 
   const [{ data: bookings }, { data: orders }] = await Promise.all([
     sb.from('bookings').select().limit(100),
@@ -55,7 +56,7 @@ export async function renderDashboard(root, { user }) {
 
   mount(app, appShell({
     active:'dashboard', user, title:'Painel',
-    content: h('div', {}, linkCard, kpis, h('div', { style:{ marginTop:'var(--s-5)' } }, content)),
+    content: h('div', {}, banner, linkCard, kpis, h('div', { style:{ marginTop:'var(--s-5)' } }, content)),
   }));
 }
 
@@ -64,5 +65,50 @@ function kpi(label, value, meta) {
     h('div', { class:'card__label' }, label),
     h('div', { class:'card__value' }, value),
     h('div', { class:'card__meta' }, meta)
+  );
+}
+
+function trialBanner(tenant) {
+  if (!tenant) return null;
+  const status = tenant.subscription_status || 'active';
+  if (status === 'active') return null;
+
+  const now = new Date();
+  if (status === 'trial') {
+    const endsAt = tenant.trial_ends_at ? new Date(tenant.trial_ends_at) : null;
+    if (!endsAt) return null;
+    const msLeft = endsAt - now;
+    if (msLeft <= 0) {
+      return h('div', { class: 'trial-banner trial-banner--expired' },
+        h('div', {},
+          h('strong', {}, 'Período de teste encerrado'),
+          h('p', {}, 'Seus dados estão preservados. Escolha um plano para voltar a registrar atendimentos, clientes e agendamentos.')
+        ),
+        h('div', { style: { display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' } },
+          h('a', { class: 'btn btn--primary btn--sm', href: '#/planos' }, 'Ver planos'),
+          h('a', { class: 'btn btn--secondary btn--sm', href: '#/app/configuracoes' }, 'Exportar dados')
+        )
+      );
+    }
+    const hrs = Math.ceil(msLeft / (60 * 60 * 1000));
+    const days = Math.floor(hrs / 24);
+    const label = days >= 1 ? `${days} dia${days > 1 ? 's' : ''}` : `${hrs} hora${hrs > 1 ? 's' : ''}`;
+    return h('div', { class: 'trial-banner trial-banner--active' },
+      h('div', {},
+        h('strong', {}, `Teste gratuito — ${label} restantes`),
+        h('p', {}, 'Aproveite todos os recursos do plano de teste. Faça upgrade quando quiser.')
+      ),
+      h('a', { class: 'btn btn--secondary btn--sm', href: '#/planos' }, 'Ver planos')
+    );
+  }
+  return h('div', { class: 'trial-banner trial-banner--expired' },
+    h('div', {},
+      h('strong', {}, 'Assinatura inativa'),
+      h('p', {}, 'Seus dados estão preservados. Escolha um plano para voltar a operar.')
+    ),
+    h('div', { style: { display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' } },
+      h('a', { class: 'btn btn--primary btn--sm', href: '#/planos' }, 'Ver planos'),
+      h('a', { class: 'btn btn--secondary btn--sm', href: '#/app/configuracoes' }, 'Exportar dados')
+    )
   );
 }
