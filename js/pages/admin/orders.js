@@ -17,7 +17,9 @@ export async function renderOrders(root, { user }) {
     sb.from('professionals').select(),
     sb.from('tenants').select(),
   ]);
-  const tenantId = tenants?.[0]?.id;
+  const tenant = tenants?.[0];
+  const tenantId = tenant?.id;
+  const defaultCommission = Number((tenant?.settings && tenant.settings.default_commission_pct) || 40);
 
   const itemsByOrder = new Map();
   (items || []).forEach(i => {
@@ -41,7 +43,7 @@ export async function renderOrders(root, { user }) {
               h('td', {}, oi.length ? oi.map(i => i.name).join(', ') : '—'),
               h('td', { style: { fontWeight: 700 } }, currency(o.total || 0)),
               h('td', {}, h('span', { class: `badge badge--${o.status === 'closed' ? 'completed' : 'pending'}` }, o.status === 'closed' ? 'Fechada' : 'Aberta')),
-              h('td', { class: 'col-actions' }, h('button', { class: 'btn btn--tertiary btn--sm', onClick: () => openOrderDetail({ order: o, items: oi, services: services || [], professionals: professionals || [], tenantId, onSaved: () => renderOrders(root, { user }) }) }, o.status === 'open' ? 'Abrir' : 'Ver'))
+              h('td', { class: 'col-actions' }, h('button', { class: 'btn btn--tertiary btn--sm', onClick: () => openOrderDetail({ order: o, items: oi, services: services || [], professionals: professionals || [], tenantId, defaultCommission, onSaved: () => renderOrders(root, { user }) }) }, o.status === 'open' ? 'Abrir' : 'Ver'))
             );
           }))
         )
@@ -89,7 +91,7 @@ function openNewOrder({ tenantId, onSaved }) {
   });
 }
 
-async function openOrderDetail({ order, items, services, professionals, tenantId, onSaved }) {
+async function openOrderDetail({ order, items, services, professionals, tenantId, defaultCommission = 40, onSaved }) {
   const sb = getSupabase();
   const isOpen = order.status === 'open';
   let currentItems = items.map(i => ({ ...i }));
@@ -100,7 +102,7 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
   const selectorEl = h('div');
 
   function recalc() {
-    const subtotal = currentItems.reduce((s, i) => s + Number(i.total || 0), 0);
+    const subtotal = currentItems.reduce((s, i) => s + Number(i?.total || 0), 0);
     return { subtotal, total: Math.max(0, subtotal - discount) };
   }
   async function saveOrderTotals() {
@@ -114,6 +116,7 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
       itemsEl.appendChild(h('p', { style: { color: 'var(--salon-muted)', fontSize: '13px' } }, 'Nenhum item. Adicione um serviço abaixo.'));
     } else {
       currentItems.forEach(i => {
+        if (!i) return;
         const profName = professionals.find(p => p.id === i.professional_id)?.name;
         itemsEl.appendChild(h('div', { class: 'choice', style: { padding: 'var(--s-3)', marginBottom: 'var(--s-2)' } },
           h('div', {},
@@ -126,7 +129,7 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
               try {
                 const { error } = await sb.from('order_items').delete().eq('id', i.id);
                 if (error) throw new Error(error.message);
-                currentItems = currentItems.filter(x => x.id !== i.id);
+                currentItems = currentItems.filter(x => x && x.id !== i.id);
                 await saveOrderTotals();
                 drawItems(); drawTotals();
               } catch (e) { toastError(e.message || 'Falha ao remover.'); }
@@ -160,18 +163,25 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
       const sid = svcSel.value;
       if (!sid) { toastError('Selecione um serviço.'); return; }
       const svc = services.find(s => s.id === sid);
+      if (!svc) { toastError('Serviço inválido.'); return; }
       try {
+        const pct = Number(svc.commission_pct ?? defaultCommission ?? 40);
         const payload = {
-          order_id: order.id, service_id: sid, name: svc.name,
-          unit_price: Number(svc.price), quantity: 1, total: Number(svc.price),
+          order_id: order.id,
+          service_id: sid,
+          name: svc.name,
+          unit_price: Number(svc.price),
+          quantity: 1,
+          total: Number(svc.price),
           professional_id: profSel.value || null,
-          commission_pct: svc.commission_pct || 40,
+          commission_pct: pct,
         };
         if (tenantId) payload.tenant_id = tenantId;
-        const { data, error } = await sb.from('order_items').insert(payload);
+
+        // .select().single() garante que o objeto inserido volte do Supabase
+        const { data, error } = await sb.from('order_items').insert(payload).select().single();
         if (error) throw new Error(error.message);
-        const inserted = Array.isArray(data) ? data[0] : data;
-        currentItems.push(inserted);
+        if (data) currentItems.push(data);
         await saveOrderTotals();
         drawItems(); drawTotals();
       } catch (e) { toastError(e.message || 'Falha ao adicionar.'); }
