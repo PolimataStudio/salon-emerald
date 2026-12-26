@@ -12,29 +12,96 @@ export async function renderAgenda(root, { user, params }) {
   const date = params?.date || todayISO();
 
   const [{ data: bookings }, { data: professionals }, { data: services }, { data: tenants }] = await Promise.all([
-  sb.from('bookings').select('*').limit(500),
-  sb.from('professionals').select('*').limit(100),
-  sb.from('services').select('*').limit(100),
-  sb.from('tenants').select(),
+    sb.from('bookings').select('*').limit(500),
+    sb.from('professionals').select('*').limit(100),
+    sb.from('services').select('*').limit(100),
+    sb.from('tenants').select(),
   ]);
   const tenant = tenants?.[0];
+  const activeProfessionals = (professionals || []).filter(p => (p.status || 'active') !== 'inactive');
+  const activeServices = (services || []).filter(s => s.active !== false);
 
-  // Filtra pela data LOCAL do starts_at (timestamptz vem em UTC do Supabase)
   const dayBookings = (bookings || []).filter(b => {
     if (!b.starts_at) return false;
     return toLocalISO(b.starts_at).slice(0, 10) === date;
   });
 
+  const state = { selectionMode: false, selectedIds: new Set() };
+
+  function exitSelection() {
+    state.selectionMode = false;
+    state.selectedIds.clear();
+    renderAgenda(root, { user, params });
+  }
+
+  async function handleBatchRemove() {
+    if (!state.selectionMode) {
+      state.selectionMode = true;
+      state.selectedIds.clear();
+      renderAgenda(root, { user, params });
+      return;
+    }
+    const ids = Array.from(state.selectedIds);
+    if (!ids.length) {
+      toastError('Selecione ao menos um agendamento.');
+      return;
+    }
+    const modal = openModal({
+      title: 'Remover agendamentos',
+      body: h('div', {},
+        h('p', {}, `Confirma a remoção de ${ids.length} agendamento${ids.length > 1 ? 's' : ''}?`),
+        h('p', { style: { fontSize: '13px', color: 'var(--salon-muted)' } },
+          'Solicitações pendentes serão excluídas; agendamentos confirmados ou em andamento serão cancelados; atendimentos concluídos serão preservados.')
+      ),
+      actions: [
+        { label: 'Cancelar', className: 'btn--secondary', onClick: () => modal.close() },
+        {
+          label: `Remover ${ids.length}`, className: 'btn--danger', onClick: async () => {
+            try {
+              const { data, error } = await sb.rpc('batch_remove_entities', {
+                p_entity: 'bookings',
+                p_ids: ids,
+                p_reason: 'Remoção em lote via Agenda',
+              });
+              if (error) throw new Error(error.message);
+              if (data?.error) throw new Error(data.error);
+              const r = data?.result || {};
+              toastSuccess(`Removidos: ${r.deleted ?? 0} · Cancelados: ${r.cancelled ?? 0}${r.preserved ? ` · Preservados: ${r.preserved}` : ''}`);
+              modal.close();
+              exitSelection();
+            } catch (e) {
+              toastError(e.message || 'Falha ao remover agendamentos.');
+            }
+          }
+        }
+      ]
+    });
+  }
+
   const goToDate = (iso) => { location.hash = `#/app/agenda?date=${iso}`; };
 
-  const headerActions = h('div', { style: { display: 'flex', gap: 'var(--s-2)' } },
+  const headerActions = h('div', { class: 'batch-toolbar' },
+    state.selectionMode
+      ? h('button', { class: 'btn btn--secondary btn--sm', onClick: exitSelection }, 'Cancelar')
+      : null,
     h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(addDaysISO(date, -1)) }, '← Anterior'),
     h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(todayISO()) }, 'Hoje'),
     h('button', { class: 'btn btn--secondary btn--sm', onClick: () => goToDate(addDaysISO(date, 1)) }, 'Próximo →'),
     h('button', {
+      class: 'btn btn--danger btn--sm',
+      disabled: state.selectionMode && state.selectedIds.size === 0,
+      onClick: handleBatchRemove
+    }, state.selectionMode
+        ? (state.selectedIds.size ? `Remover (${state.selectedIds.size})` : 'Remover agendamento')
+        : 'Remover agendamento'),
+    h('button', {
       class: 'btn btn--primary btn--sm',
+      disabled: state.selectionMode,
       onClick: () => openNewBooking({
-        services, professionals, date, tenant,
+        services: activeServices,
+        professionals: activeProfessionals,
+        date,
+        tenant,
         onCreated: () => renderAgenda(root, { user, params }),
       })
     }, 'Novo agendamento'),
@@ -45,6 +112,7 @@ export async function renderAgenda(root, { user, params }) {
     ? h('div', { class: 'table-wrap' },
         h('table', { class: 'table' },
           h('thead', {}, h('tr', {},
+            state.selectionMode ? h('th', { class: 'checkbox-cell' }, '') : null,
             h('th', {}, 'Hora'), h('th', {}, 'Cliente'), h('th', {}, 'Serviço'),
             h('th', {}, 'Profissional'), h('th', {}, 'Status'), h('th', { class: 'col-actions' }, '')
           )),
@@ -55,14 +123,28 @@ export async function renderAgenda(root, { user, params }) {
               const isExpired = isRequested && b.expires_at && new Date(b.expires_at).getTime() < nowMs;
               const badgeClass = isExpired ? 'cancelled' : (b.status || 'pending');
               const badgeLabel = isExpired ? 'expirado' : (b.status || 'pending');
+              const checked = state.selectedIds.has(b.id);
               return h('tr', {},
+                state.selectionMode
+                  ? h('td', { class: 'checkbox-cell' },
+                      h('input', {
+                        type: 'checkbox',
+                        checked,
+                        onChange: (e) => {
+                          if (e.target.checked) state.selectedIds.add(b.id);
+                          else state.selectedIds.delete(b.id);
+                          renderAgenda(root, { user, params });
+                        }
+                      })
+                    )
+                  : null,
                 h('td', {}, formatTimeBR(b.starts_at)),
                 h('td', {}, b.client_name || b.client_id || '—'),
                 h('td', {}, (services || []).find(s => s.id === b.service_id)?.name || '—'),
                 h('td', {}, (professionals || []).find(p => p.id === b.professional_id)?.name || '—'),
                 h('td', {}, h('span', { class: `badge badge--${badgeClass}` }, badgeLabel)),
                 h('td', { class: 'col-actions' },
-                  isRequested && !isExpired
+                  !state.selectionMode && isRequested && !isExpired
                     ? h('button', {
                         class: 'btn btn--primary btn--sm',
                         onClick: async () => {
@@ -85,7 +167,13 @@ export async function renderAgenda(root, { user, params }) {
         title: 'Nenhum agendamento neste dia.',
         text: 'Crie um novo agendamento ou compartilhe o link público para que clientes reservem sozinhos.',
         ctaLabel: 'Novo agendamento',
-        onCta: () => openNewBooking({ services, professionals, date, tenant, onCreated: () => renderAgenda(root, { user, params }) })
+        onCta: () => openNewBooking({
+          services: activeServices,
+          professionals: activeProfessionals,
+          date,
+          tenant,
+          onCreated: () => renderAgenda(root, { user, params }),
+        })
       });
 
   mount(app, appShell({
@@ -144,11 +232,11 @@ function openNewBooking({ services, professionals, date, tenant, onCreated }) {
           const svc = (services || []).find(s => s.id === serviceId);
           if (!svc) { toastError('Serviço inválido.'); return; }
 
-        const dateStr = fd.get('date');
-        const timeStr = fd.get('time');
-        const tz = (tenant?.settings && tenant.settings.timezone) || 'America/Sao_Paulo';
-        const startsAtISO = tenantLocalToUTC(dateStr, timeStr, tz);
-        const endISO = new Date(new Date(startsAtISO).getTime() + Number(svc.duration_minutes || 30) * 60000).toISOString();
+          const dateStr = fd.get('date');
+          const timeStr = fd.get('time');
+          const tz = (tenant?.settings && tenant.settings.timezone) || 'America/Sao_Paulo';
+          const startsAtISO = tenantLocalToUTC(dateStr, timeStr, tz);
+          const endISO = new Date(new Date(startsAtISO).getTime() + Number(svc.duration_minutes || 30) * 60000).toISOString();
 
           try {
             const { error } = await sb.from('bookings').insert({
@@ -164,7 +252,6 @@ function openNewBooking({ services, professionals, date, tenant, onCreated }) {
             if (error) throw new Error(error.message || 'Falha ao agendar.');
             toastSuccess('Agendamento confirmado.');
             modal.close();
-            // Navega para a data do agendamento criado para o usuário ver o registro
             location.hash = `#/app/agenda?date=${dateStr}`;
             onCreated?.();
           } catch (e) {

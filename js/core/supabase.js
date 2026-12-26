@@ -27,7 +27,15 @@ export function getSupabase() {
 export function isMock() { return _usingMock || !isConfigured(); }
 
 function createMockClient() {
-  const STORAGE_KEY = 'emerald.mock.v5';
+  const STORAGE_KEY = 'emerald.mock.v6';
+
+  function normalizePhoneBR(v = '') {
+    let d = String(v || '').replace(/\D/g, '');
+    if (!d) return '';
+    if (d.length >= 12 && d.startsWith('55')) d = d.slice(2);
+    else if (d.length >= 13 && d.startsWith('55')) d = d.slice(2);
+    return d.slice(0, 11);
+  }
 
   function defaultState() {
     const today = new Date().toISOString().slice(0, 10);
@@ -49,9 +57,9 @@ function createMockClient() {
       }],
       units: [{ id: 'unit-demo', tenant_id: 'tenant-demo', name: 'Unidade Ponta Negra', timezone: 'America/Sao_Paulo' }],
       professionals: [
-        { id: 'p1', tenant_id: 'tenant-demo', name: 'Marina Lopes', specialties: ['corte','coloração'], color: '#1E8E63', active: true },
-        { id: 'p2', tenant_id: 'tenant-demo', name: 'Bianca Reis', specialties: ['manicure','pedicure'], color: '#D9A7A0', active: true },
-        { id: 'p3', tenant_id: 'tenant-demo', name: 'Camila Nunes', specialties: ['estética','sobrancelha'], color: '#C98A4B', active: true },
+        { id: 'p1', tenant_id: 'tenant-demo', name: 'Marina Lopes', specialties: ['corte','coloração'], color: '#1E8E63', status: 'active', active: true },
+        { id: 'p2', tenant_id: 'tenant-demo', name: 'Bianca Reis', specialties: ['manicure','pedicure'], color: '#D9A7A0', status: 'active', active: true },
+        { id: 'p3', tenant_id: 'tenant-demo', name: 'Camila Nunes', specialties: ['estética','sobrancelha'], color: '#C98A4B', status: 'active', active: true },
       ],
       services: [
         { id: 's1', tenant_id: 'tenant-demo', name: 'Corte feminino', duration_minutes: 60, price: 90, commission_pct: 40, active: true },
@@ -68,7 +76,7 @@ function createMockClient() {
         { id: 'o-demo1', tenant_id: 'tenant-demo', client_name: 'Ana Clara', status: 'closed', subtotal: 90, discount: 0, total: 90, payment_method: 'pix', created_at: `${today}T10:50:00`, closed_at: `${today}T11:05:00` },
       ],
       order_items: [
-        { id: 'oi-demo1', order_id: 'o-demo1', service_id: 's1', name: 'Corte feminino', professional_id: 'p1', quantity: 1, unit_price: 90, total: 90, commission_pct: 40 },
+        { id: 'oi-demo1', order_id: 'o-demo1', service_id: 's1', name: 'Corte feminino', professional_id: 'p1', quantity: 1, unit_price: 90, total: 90, commission_pct: 40, item_type: 'service', tenant_id: 'tenant-demo' },
       ],
       cash_registers: [
         { id: 'cr-demo1', tenant_id: 'tenant-demo', status: 'open', opening_amount: 100, opened_at: `${today}T08:00:00`, opened_by: 'demo-user' },
@@ -78,6 +86,7 @@ function createMockClient() {
       ],
       payments: [], schedules: [], time_off: [], resources: [],
       commissions: [], commission_rules: [],
+      audit_logs: [],
     };
   }
 
@@ -88,10 +97,9 @@ function createMockClient() {
     } catch (e) {}
     return defaultState();
   }
-
   function saveState() {
     try {
-      const keys = ['session','users','tenants','units','professionals','services','clients','bookings','orders','order_items','cash_registers','cash_movements','payments','schedules','time_off','resources','commissions','commission_rules'];
+      const keys = ['session','users','tenants','units','professionals','services','clients','bookings','orders','order_items','cash_registers','cash_movements','payments','schedules','time_off','resources','commissions','commission_rules','audit_logs'];
       const out = {};
       keys.forEach(k => out[k] = store[k]);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(out));
@@ -100,7 +108,10 @@ function createMockClient() {
 
   const store = loadState();
   const listeners = new Map();
-  const TENANT_TABLES = new Set(['units','services','professionals','clients','bookings','orders','cash_registers','payments','commissions','commission_rules','schedules','time_off','resources']);
+  const TENANT_TABLES = new Set([
+    'units','services','professionals','clients','bookings','orders','cash_registers',
+    'payments','commissions','commission_rules','schedules','time_off','resources','audit_logs'
+  ]);
 
   function effectiveStatus(tenant) {
     if (!tenant) return 'active';
@@ -182,12 +193,19 @@ function createMockClient() {
       async insert(v) {
         const arr = Array.isArray(v) ? v : [v];
         const tid = currentTenantId();
+        if (tid && table === 'audit_logs') {
+          const tenant = store.tenants.find(t => t.id === tid);
+          const status = effectiveStatus(tenant);
+          if (!['active','trial'].includes(status)) {
+            // auditoria ainda pode registrar em expirado? permitimos para não perder log
+          }
+        }
         if (tid) {
           const tenant = store.tenants.find(t => t.id === tid);
           const status = effectiveStatus(tenant);
           if (status === 'trial') {
             if (table === 'professionals') {
-              const n = (store.professionals || []).filter(p => p.tenant_id === tid && p.active !== false).length;
+              const n = (store.professionals || []).filter(p => p.tenant_id === tid && (p.status ? p.status === 'active' : p.active !== false)).length;
               if (n >= 1) return { data: null, error: { message: 'TRIAL_LIMIT_PROFESSIONALS: o plano de teste permite até 1 profissional. Faça upgrade em Planos para adicionar mais.' } };
             }
             if (table === 'clients') {
@@ -201,28 +219,67 @@ function createMockClient() {
           }
         }
         const target = store[table] || (store[table] = []);
-        const inserted = arr.map(x => {
+        const inserted = [];
+        for (const x of arr) {
           const row = { ...x };
           if (!row.id) row.id = 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
           if (TENANT_TABLES.has(table) && tid && !row.tenant_id) row.tenant_id = tid;
-          return row;
-        });
+          if (table === 'clients') {
+            row.deleted_at = row.deleted_at || null;
+            row.source = row.source || 'manual';
+            row.phone_norm = normalizePhoneBR(row.phone);
+            if (row.phone_norm) {
+              const dup = (store.clients || []).find(c => c.tenant_id === (row.tenant_id || tid) && !c.deleted_at && normalizePhoneBR(c.phone) === row.phone_norm);
+              if (dup) {
+                return { data: null, error: { message: 'duplicate key value violates unique constraint "idx_clients_tenant_phone_norm_unique"' } };
+              }
+            }
+          }
+          if (table === 'professionals') {
+            if (!row.status) row.status = row.active === false ? 'inactive' : 'active';
+            row.active = row.status === 'active';
+          }
+          if (table === 'order_items' && !row.item_type) row.item_type = 'service';
+          inserted.push(row);
+        }
         inserted.forEach(r => target.push(r));
         saveState(); emit(table, rows());
         return { data: inserted, error: null };
       },
-      async update(patch) {
-        rows().forEach(r => Object.assign(r, patch));
-        saveState(); return { data: patch, error: null };
+      update(patch) {
+        const chain = {
+          eq(k, v) { eqFilters[k] = v; return chain; },
+          then(resolve, reject) {
+            try {
+              rows().forEach(r => {
+                Object.assign(r, patch);
+                if (table === 'clients' && ('phone' in patch)) r.phone_norm = normalizePhoneBR(r.phone);
+                if (table === 'professionals' && 'status' in patch) r.active = r.status === 'active';
+              });
+              saveState();
+              resolve({ data: patch, error: null });
+            } catch (e) { reject?.(e); }
+          }
+        };
+        return chain;
       },
-      async delete() {
-        const toDelete = rows();
-        const all = store[table] || [];
-        toDelete.forEach(d => {
-          const idx = all.findIndex(r => r.id === d.id);
-          if (idx >= 0) all.splice(idx, 1);
-        });
-        saveState(); return { data: null, error: null };
+      delete() {
+        const chain = {
+          eq(k, v) { eqFilters[k] = v; return chain; },
+          then(resolve, reject) {
+            try {
+              const toDelete = rows();
+              const all = store[table] || [];
+              toDelete.forEach(d => {
+                const idx = all.findIndex(r => r.id === d.id);
+                if (idx >= 0) all.splice(idx, 1);
+              });
+              saveState();
+              resolve({ data: null, error: null });
+            } catch (e) { reject?.(e); }
+          }
+        };
+        return chain;
       },
       async single() { const r = rows(); return { data: r[0] || null, error: null }; },
     };
@@ -239,7 +296,7 @@ function createMockClient() {
         whatsapp: (t.settings && t.settings.whatsapp) || '',
         settings: t.settings || {},
         services: store.services.filter(s => s.tenant_id === t.id && s.active !== false),
-        professionals: store.professionals.filter(p => p.tenant_id === t.id && p.active !== false),
+        professionals: store.professionals.filter(p => p.tenant_id === t.id && (p.status ? p.status === 'active' : p.active !== false)),
       }, error: null };
     }
     if (name === 'get_availability') return { data: mockAvailability(args), error: null };
@@ -271,6 +328,75 @@ function createMockClient() {
       saveState();
       return { data: { tenant_id: tenant.id, slug: tenant.slug }, error: null };
     }
+    if (name === 'batch_remove_entities') {
+      const p_entity = args?.p_entity;
+      const p_ids = args?.p_ids || [];
+      const p_reason = args?.p_reason || null;
+      const tid = currentTenantId();
+      if (!tid) return { data: { error: 'UNAUTHENTICATED' }, error: null };
+      if (!p_ids.length) return { data: { error: 'EMPTY_SELECTION' }, error: null };
+      let result = {};
+      let affected = 0;
+
+      if (p_entity === 'clients') {
+        const now = new Date().toISOString();
+        (store.clients || []).forEach(c => {
+          if (c.tenant_id === tid && p_ids.includes(c.id) && !c.deleted_at) {
+            c.deleted_at = now; affected++;
+          }
+        });
+        result = { action: 'archived', affected };
+      } else if (p_entity === 'professionals') {
+        (store.professionals || []).forEach(p => {
+          if (p.tenant_id === tid && p_ids.includes(p.id) && (p.status ? p.status === 'active' : p.active !== false)) {
+            p.status = 'inactive'; p.active = false; affected++;
+          }
+        });
+        result = { action: 'deactivated', affected };
+      } else if (p_entity === 'services') {
+        (store.services || []).forEach(s => {
+          if (s.tenant_id === tid && p_ids.includes(s.id) && s.active !== false) {
+            s.active = false; affected++;
+          }
+        });
+        result = { action: 'deactivated', affected };
+      } else if (p_entity === 'bookings') {
+        let deleted = 0, cancelled = 0, preserved = 0;
+        const remaining = [];
+        (store.bookings || []).forEach(b => {
+          if (b.tenant_id !== tid || !p_ids.includes(b.id)) { remaining.push(b); return; }
+          if (['requested','pending_payment','expired'].includes(b.status)) {
+            deleted++;
+          } else if (['confirmed','in_progress'].includes(b.status)) {
+            b.status = 'cancelled'; cancelled++; remaining.push(b);
+          } else {
+            preserved++; remaining.push(b);
+          }
+        });
+        store.bookings = remaining;
+        affected = deleted + cancelled;
+        result = { action: 'removed_or_cancelled', deleted, cancelled, preserved, affected };
+      } else {
+        return { data: { error: 'INVALID_ENTITY' }, error: null };
+      }
+
+      store.audit_logs = store.audit_logs || [];
+      store.audit_logs.push({
+        id: 'aud-' + Date.now(),
+        tenant_id: tid,
+        user_id: store.session?.user?.id || null,
+        action: 'batch_remove',
+        entity: p_entity,
+        entity_ids: p_ids,
+        quantity: affected,
+        reason: p_reason,
+        result,
+        created_at: new Date().toISOString(),
+      });
+      saveState();
+      emit(p_entity, store[p_entity]);
+      return { data: { ok: true, entity: p_entity, result }, error: null };
+    }
     return { data: null, error: { message: 'RPC não implementada em demo: ' + name } };
   };
 
@@ -290,20 +416,24 @@ function createMockClient() {
     return count;
   }
 
-  function mockAvailability({ tenant_slug, service_id, professional_id, date }) {
+  function mockAvailability({ tenant_slug, service_ids, service_id, professional_id, date }) {
     const tenant = store.tenants.find(t => t.slug === tenant_slug);
-    if (!tenant) return { error: 'SERVICE_NOT_FOUND' };
-    const service = store.services.find(s => s.id === service_id && s.tenant_id === tenant.id && s.active !== false);
-    if (!service) return { error: 'SERVICE_NOT_FOUND' };
+    if (!tenant) return { error: 'TENANT_NOT_FOUND' };
+
+    const ids = Array.isArray(service_ids) ? service_ids : (service_id ? [service_id] : []);
+    if (!ids.length) return { error: 'SERVICE_NOT_FOUND' };
+
+    const svcs = ids.map(id => store.services.find(s => s.id === id && s.tenant_id === tenant.id && s.active !== false)).filter(Boolean);
+    if (!svcs.length) return { error: 'SERVICE_NOT_FOUND' };
+    const duration = svcs.reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
 
     const settings = tenant.settings || {};
     const toMin = (t) => { const [h, m] = String(t || '00:00').split(':').map(Number); return h * 60 + m; };
     const openMin = toMin(settings.open || '09:00');
     const closeMin = toMin(settings.close || '19:00');
     const interval = settings.slot_interval || 30;
-    const duration = service.duration_minutes || 45;
 
-    const allProfs = store.professionals.filter(p => p.tenant_id === tenant.id && p.active !== false);
+    const allProfs = store.professionals.filter(p => p.tenant_id === tenant.id && (p.status ? p.status === 'active' : p.active !== false));
     const targetProfs = professional_id ? allProfs.filter(p => p.id === professional_id) : allProfs;
 
     const nowMs = Date.now();
@@ -341,8 +471,11 @@ function createMockClient() {
 
   function mockCreateBooking(args) {
     const tenant = store.tenants.find(t => t.slug === args.tenant_slug);
-    const service = store.services.find(s => s.id === args.service_id && s.tenant_id === tenant?.id);
-    if (!tenant || !service) return { status: 'INVALID_DATA', message: 'Dados inválidos.' };
+    if (!tenant) return { status: 'INVALID_DATA', message: 'Estabelecimento não encontrado.' };
+
+    const ids = Array.isArray(args.service_ids) ? args.service_ids : [];
+    const svcs = ids.map(id => store.services.find(s => s.id === id && s.tenant_id === tenant.id && s.active !== false)).filter(Boolean);
+    if (!svcs.length) return { status: 'INVALID_DATA', message: 'Serviço inválido.' };
 
     if (args.idempotency_key) {
       const existing = store.bookings.find(b => b.idempotency_key === args.idempotency_key);
@@ -359,17 +492,18 @@ function createMockClient() {
 
     expirePendingBookings(tenant.id);
 
+    const totalDuration = svcs.reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
     const start = args.starts_at;
     const date = start.slice(0, 10);
     const time = start.slice(11, 16);
     const [hh, mm] = time.split(':').map(Number);
-    const endMin = hh * 60 + mm + service.duration_minutes;
+    const endMin = hh * 60 + mm + totalDuration;
     const endISO = `${date}T${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}:00`;
 
     let profId = args.professional_id;
     let profName = null;
     if (!profId) {
-      const avail = mockAvailability({ tenant_slug: args.tenant_slug, service_id: args.service_id, professional_id: null, date });
+      const avail = mockAvailability({ tenant_slug: args.tenant_slug, service_ids: ids, professional_id: null, date });
       const match = (avail.slots || []).find(s => s.time === time);
       profId = match?.professional_id;
       profName = match?.professional_name;
@@ -386,12 +520,43 @@ function createMockClient() {
     );
     if (conflict) return { status: 'CONFLICT', message: 'Este horário acabou de ser reservado. Escolha outro.' };
 
+    // Auto-cliente por telefone normalizado
+    let clientId = null;
+    const norm = normalizePhoneBR(args.client?.phone);
+    if (norm) {
+      const existingClient = (store.clients || []).find(c =>
+        c.tenant_id === tenant.id && !c.deleted_at && normalizePhoneBR(c.phone) === norm
+      );
+      if (existingClient) clientId = existingClient.id;
+    }
+    if (!clientId && (args.client?.name || norm)) {
+      const status = effectiveStatus(tenant);
+      const count = (store.clients || []).filter(c => c.tenant_id === tenant.id && !c.deleted_at).length;
+      if (!(status === 'trial' && count >= 5)) {
+        const newClient = {
+          id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+          tenant_id: tenant.id,
+          name: args.client?.name || 'Cliente',
+          phone: args.client?.phone || null,
+          phone_norm: norm,
+          source: 'booking',
+          deleted_at: null,
+          created_at: new Date().toISOString(),
+        };
+        store.clients.push(newClient);
+        clientId = newClient.id;
+      }
+    }
+
     const ttlMinutes = Number((tenant.settings && tenant.settings.pending_ttl_minutes) || 15);
     const booking = {
       id: 'b-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       tenant_id: tenant.id,
+      client_id: clientId,
       client_name: args.client?.name, client_phone: args.client?.phone,
-      professional_id: profId, service_id: args.service_id,
+      professional_id: profId,
+      service_id: svcs[0].id,
+      services: svcs.map(s => ({ id: s.id, name: s.name, duration_minutes: s.duration_minutes, price: s.price })),
       starts_at: start, ends_at: endISO,
       status: 'requested', source: 'public',
       idempotency_key: args.idempotency_key,
@@ -408,12 +573,11 @@ function createMockClient() {
       expires_at: booking.expires_at,
       professional_id: profId,
       professional_name: profName,
-      service_name: service.name,
-      service_duration: service.duration_minutes,
+      service_name: svcs[0].name,
+      services: booking.services,
+      service_duration: totalDuration,
     };
   }
 
-  // Retorno do cliente mock — ESSENCIAL.
-  // Sem esta linha, createMockClient() retorna undefined e getSupabase() falha.
   return { auth, from, rpc, channel };
 }

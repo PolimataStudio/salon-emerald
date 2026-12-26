@@ -1,3 +1,16 @@
+/* Batch selection & import preview */
+.batch-toolbar{display:flex;gap:var(--s-2);align-items:center;flex-wrap:wrap}
+.checkbox-cell{width:32px;text-align:center}
+.checkbox-cell input[type="checkbox"]{width:16px;height:16px;cursor:pointer}
+.import-source{display:flex;flex-direction:column;gap:var(--s-2);margin-bottom:var(--s-4)}
+.import-list{display:flex;flex-direction:column;gap:var(--s-2);max-height:280px;overflow-y:auto;margin-top:var(--s-3)}
+.import-item{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-2) var(--s-3);border:1px solid var(--salon-line);border-radius:var(--r-md);background:var(--salon-surface)}
+.import-item.is-exists{opacity:.65;background:var(--n-50)}
+.import-item__info{flex:1;min-width:0}
+.import-item__name{font-weight:600;font-size:var(--fs-sm)}
+.import-item__phone{font-size:12px;color:var(--salon-muted)}
+.import-summary{font-size:var(--fs-sm);color:var(--salon-muted);margin-top:var(--s-3)}
+
 /* Buttons */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);
