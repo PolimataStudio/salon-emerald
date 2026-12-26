@@ -3,13 +3,15 @@ import { getAvailability, createPublicBooking, newIdempotencyKey } from '../../s
 import { getSupabase } from '../../core/supabase.js';
 import { toastError, toastSuccess } from '../../components/toast.js';
 import { currency, phoneBR, phoneE164BR } from '../../utils/format.js';
-import { addDaysISO, todayISO, weekdayShort } from '../../utils/date.js';
+import { addDaysISO, todayISO, weekdayShort, tenantLocalToUTC } from '../../utils/date.js';
 
 export function renderBookingPublic(root, { slug }) {
   const app = root || document.getElementById('app');
   const state = {
     loading: true, error: null, business: null,
-    step: 1, service: null, professional: null,
+    step: 1,
+    services: [],          // array de serviços selecionados
+    professional: null,
     date: todayISO(), time: null, availability: null,
     client: { name: '', phone: '' },
   };
@@ -61,19 +63,70 @@ export function renderBookingPublic(root, { slug }) {
 
   function stepService() {
     const list = state.business.services || [];
+    if (!list.length) {
+      return h('section', { class: 'booking__section' },
+        h('h2', {}, 'Escolha o serviço'),
+        h('p', { style: { color: 'var(--salon-muted)' } }, 'Este estabelecimento ainda não cadastrou serviços.')
+      );
+    }
+
+    const selected = new Set(state.services.map(s => s.id));
+    const summaryEl = h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' } });
+
+    function updateSummary() {
+      const sel = list.filter(s => selected.has(s.id));
+      const totalDur = sel.reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
+      const totalPrice = sel.reduce((acc, s) => acc + Number(s.price || 0), 0);
+      summaryEl.innerHTML = '';
+      if (sel.length === 0) {
+        summaryEl.appendChild(h('span', { style: { color: 'var(--salon-muted)' } }, 'Selecione ao menos um serviço'));
+      } else {
+        summaryEl.appendChild(h('span', {}, `${sel.length} serviço${sel.length > 1 ? 's' : ''} · ${totalDur} min`));
+        summaryEl.appendChild(h('strong', {}, currency(totalPrice)));
+      }
+    }
+
+    const items = list.map(s => {
+      const isSel = selected.has(s.id);
+      const btn = h('button', {
+        class: `choice ${isSel ? 'is-selected' : ''}`,
+        type: 'button',
+        onClick: () => {
+          if (selected.has(s.id)) selected.delete(s.id);
+          else selected.add(s.id);
+          btn.classList.toggle('is-selected', selected.has(s.id));
+          updateSummary();
+          continueBtn.disabled = selected.size === 0;
+        }
+      },
+        h('div', {},
+          h('div', { class: 'choice__title' }, s.name),
+          h('div', { class: 'choice__meta' }, `${s.duration_minutes} min`)
+        ),
+        h('div', { style: { fontWeight: 700 } }, currency(s.price))
+      );
+      return btn;
+    });
+
+    const continueBtn = h('button', {
+      class: 'btn btn--primary btn--block',
+      type: 'button',
+      disabled: selected.size === 0,
+      onClick: () => {
+        state.services = list.filter(s => selected.has(s.id));
+        state.step = 2;
+        draw();
+      }
+    }, 'Continuar');
+
+    updateSummary();
+
     return h('section', { class: 'booking__section' },
-      h('h2', {}, 'Escolha o serviço'),
-      list.length
-        ? h('div', { class: 'choice-list' }, list.map(s =>
-            h('button', { class: 'choice', onClick: () => { state.service = s; state.step = 2; draw(); } },
-              h('div', {},
-                h('div', { class: 'choice__title' }, s.name),
-                h('div', { class: 'choice__meta' }, `${s.duration_minutes} min`)
-              ),
-              h('div', { style: { fontWeight: 700 } }, currency(s.price))
-            )
-          ))
-        : h('p', { style: { color: 'var(--salon-muted)' } }, 'Este estabelecimento ainda não cadastrou serviços.')
+      h('h2', {}, 'Escolha os serviços'),
+      h('p', { style: { color: 'var(--salon-muted)', marginBottom: 'var(--s-3)' } }, 'Você pode selecionar um ou mais serviços.'),
+      h('div', { class: 'choice-list' }, items),
+      h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 'var(--s-3) 0', borderTop: '1px solid var(--salon-line)', marginTop: 'var(--s-3)' } }, summaryEl),
+      continueBtn
     );
   }
 
@@ -116,9 +169,11 @@ export function renderBookingPublic(root, { slug }) {
     );
     wrap.appendChild(slotsEl);
 
+    const serviceIds = state.services.map(s => s.id);
+
     getAvailability({
       tenantSlug: slug,
-      serviceId: state.service.id,
+      serviceIds,
       professionalId: state.professional?.id || null,
       date: state.date,
     }).then(data => {
@@ -144,14 +199,28 @@ export function renderBookingPublic(root, { slug }) {
     return wrap;
   }
 
+  function totalDuration() {
+    return state.services.reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
+  }
+  function totalPrice() {
+    return state.services.reduce((acc, s) => acc + Number(s.price || 0), 0);
+  }
+
   function stepConfirm() {
     const form = h('form', { class: 'form' },
       h('h2', { style: { marginBottom: 'var(--s-4)' } }, 'Confirme seus dados'),
       h('div', { class: 'card', style: { marginBottom: 'var(--s-4)' } },
-        h('div', {}, h('strong', {}, state.service.name)),
-        h('div', { style: { fontSize: '13px', color: 'var(--salon-muted)' } },
-          `${state.date} às ${state.time}${state.professional ? ' · ' + state.professional.name : ''}`),
-        h('div', { style: { fontWeight: 700, marginTop: 'var(--s-2)' } }, currency(state.service.price))
+        h('div', { style: { fontWeight: 700, marginBottom: 'var(--s-2)' } }, 'Serviços selecionados'),
+        state.services.map(s => h('div', { style: { display: 'flex', justifyContent: 'space-between', fontSize: '13px', padding: '3px 0' } },
+          h('span', {}, `${s.name} (${s.duration_minutes} min)`),
+          h('span', {}, currency(s.price))
+        )),
+        h('div', { style: { borderTop: '1px solid var(--salon-line)', marginTop: 'var(--s-2)', paddingTop: 'var(--s-2)', display: 'flex', justifyContent: 'space-between', fontWeight: 700 } },
+          h('span', {}, 'Total'),
+          h('span', {}, currency(totalPrice()))
+        ),
+        h('div', { style: { fontSize: '13px', color: 'var(--salon-muted)', marginTop: 'var(--s-2)' } },
+          `${state.date} às ${state.time}${state.professional ? ' · ' + state.professional.name : ''} · ${totalDuration()} min`)
       ),
       h('div', { class: 'field' },
         h('label', { class: 'field__label' }, 'Nome'),
@@ -172,10 +241,11 @@ export function renderBookingPublic(root, { slug }) {
       const btn = form.querySelector('button[type=submit]');
       btn.classList.add('btn--loading');
       try {
-        const startsAt = new Date(`${state.date}T${state.time}:00`).toISOString();
+        const tz = (state.business?.settings && state.business.settings.timezone) || 'America/Sao_Paulo';
+        const startsAt = tenantLocalToUTC(state.date, state.time, tz);
         const res = await createPublicBooking({
           tenantSlug: slug,
-          serviceId: state.service.id,
+          serviceIds: state.services.map(s => s.id),
           professionalId: state.professional?.id || null,
           startsAt,
           client: state.client,
@@ -197,6 +267,10 @@ export function renderBookingPublic(root, { slug }) {
     const [y, m, d] = state.date.split('-');
     const dateBR = `${d}/${m}/${y}`;
     const prof = res.professional_name || state.professional?.name || 'Qualquer profissional';
+    const srvList = res.services || state.services || [];
+    const lines = srvList.map(s => `- ${s.name} (${s.duration_minutes} min)`).join('\n');
+    const dur = srvList.reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
+    const price = srvList.reduce((acc, s) => acc + Number(s.price || 0), 0);
     return [
       'Olá! Acabei de registrar uma solicitação de agendamento pelo Salão Emerald.',
       '',
@@ -204,11 +278,14 @@ export function renderBookingPublic(root, { slug }) {
       `Cliente: ${state.client.name}`,
       `Telefone: ${phoneBR(state.client.phone) || state.client.phone}`,
       '',
-      `Serviço: ${state.service.name}`,
+      'Serviços:',
+      lines,
+      '',
       `Profissional: ${prof}`,
       `Data: ${dateBR}`,
       `Horário: ${state.time}`,
-      `Duração: ${state.service.duration_minutes} min`,
+      `Duração total: ${dur} min`,
+      `Valor total: ${currency(price)}`,
       '',
       `Solicitação: ${res.booking_id}`,
       '',
@@ -227,12 +304,13 @@ export function renderBookingPublic(root, { slug }) {
   function drawRequested(res) {
     const waUrl = buildWhatsAppUrl(res);
     const message = buildWhatsAppMessage(res);
+    const srvList = res.services || state.services || [];
 
     container.innerHTML = '';
     container.appendChild(h('div', { class: 'card', style: { textAlign: 'center', marginTop: 'var(--s-10)' } },
       h('div', { style: { fontSize: '48px', marginBottom: 'var(--s-3)', lineHeight: 1 } }, '✓'),
       h('h2', {}, 'Solicitação registrada!'),
-      h('p', {}, `${state.service.name} — ${state.date} às ${state.time}${res.professional_name ? ' · ' + res.professional_name : ''}`),
+      h('p', {}, `${srvList.map(s => s.name).join(', ')} — ${state.date} às ${state.time}${res.professional_name ? ' · ' + res.professional_name : ''}`),
       h('p', { style: { fontSize: '13px', color: 'var(--salon-muted)' } }, `Solicitação: ${res.booking_id}`),
 
       h('div', { class: 'card', style: { marginTop: 'var(--s-5)', textAlign: 'left' } },
@@ -274,10 +352,11 @@ export function renderBookingPublic(root, { slug }) {
   }
 
   function drawSuccess(res) {
+    const srvList = res.services || state.services || [];
     container.innerHTML = '';
     container.appendChild(h('div', { class: 'card', style: { textAlign: 'center', marginTop: 'var(--s-10)' } },
       h('h2', {}, 'Reserva confirmada!'),
-      h('p', {}, `${state.service.name} — ${state.date} às ${state.time}`),
+      h('p', {}, `${srvList.map(s => s.name).join(', ')} — ${state.date} às ${state.time}`),
       h('p', { style: { fontSize: '13px', color: 'var(--salon-muted)' } }, `Código: ${res.booking_id || '—'}`),
       h('a', { class: 'btn btn--secondary', href: '#/' }, 'Voltar ao início')
     ));

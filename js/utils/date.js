@@ -51,3 +51,34 @@ export function startOfWeek(iso) {
 export function minutesBetween(a, b) {
   return Math.round((new Date(b) - new Date(a)) / 60000);
 }
+
+export function tenantLocalToUTC(dateStr, timeStr, timezone) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [hh, mm] = timeStr.split(':').map(Number);
+  const targetAsUTC = Date.UTC(y, m - 1, d, hh, mm, 0);
+  if (!timezone) return new Date(targetAsUTC).toISOString();
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    });
+    let guess = targetAsUTC;
+    for (let i = 0; i < 4; i++) {
+      const parts = {};
+      fmt.formatToParts(new Date(guess)).forEach(p => { parts[p.type] = p.value; });
+      const tzLocalUTC = Date.UTC(
+        Number(parts.year), Number(parts.month) - 1, Number(parts.day),
+        Number(parts.hour) % 24, Number(parts.minute), Number(parts.second)
+      );
+      const offset = guess - tzLocalUTC;
+      const next = targetAsUTC + offset;
+      if (Math.abs(next - guess) < 1000) return new Date(next).toISOString();
+      guess = next;
+    }
+    return new Date(guess).toISOString();
+  } catch (e) {
+    return new Date(targetAsUTC).toISOString();
+  }
+}

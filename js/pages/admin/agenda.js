@@ -1,6 +1,6 @@
 import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
-import { formatDateBR, formatTimeBR, todayISO, addDaysISO, toLocalISO } from '../../utils/date.js';
+import { formatDateBR, formatTimeBR, todayISO, addDaysISO, toLocalISO, tenantLocalToUTC } from '../../utils/date.js';
 import { emptyState } from '../../components/empty.js';
 import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
@@ -83,7 +83,7 @@ export async function renderAgenda(root, { user, params }) {
         title: 'Nenhum agendamento neste dia.',
         text: 'Crie um novo agendamento ou compartilhe o link público para que clientes reservem sozinhos.',
         ctaLabel: 'Novo agendamento',
-        onCta: () => openNewBooking({ services, professionals, date, onCreated: () => renderAgenda(root, { user, params }) })
+        onCta: () => openNewBooking({ services, professionals, date, tenant, onCreated: () => renderAgenda(root, { user, params }) })
       });
 
   mount(app, appShell({
@@ -94,7 +94,7 @@ export async function renderAgenda(root, { user, params }) {
   }));
 }
 
-function openNewBooking({ services, professionals, date, onCreated }) {
+function openNewBooking({ services, professionals, date, tenant, onCreated }) {
   const sb = getSupabase();
   const form = h('form', { class: 'form' },
     h('div', { class: 'field' },
@@ -142,10 +142,11 @@ function openNewBooking({ services, professionals, date, onCreated }) {
           const svc = (services || []).find(s => s.id === serviceId);
           if (!svc) { toastError('Serviço inválido.'); return; }
 
-          const dateStr = fd.get('date');
-          const timeStr = fd.get('time');
-          const start = new Date(`${dateStr}T${timeStr}:00`);
-          const end = new Date(start.getTime() + Number(svc.duration_minutes || 30) * 60000);
+        const dateStr = fd.get('date');
+        const timeStr = fd.get('time');
+        const tz = (state.business?.settings && state.business.settings.timezone) || 'America/Sao_Paulo';
+        const startsAtISO = tenantLocalToUTC(dateStr, timeStr, tz);
+        const endISO = new Date(new Date(startsAtISO).getTime() + Number(svc.duration_minutes || 30) * 60000).toISOString();
 
           try {
             const { error } = await sb.from('bookings').insert({
@@ -153,8 +154,8 @@ function openNewBooking({ services, professionals, date, onCreated }) {
               client_phone: fd.get('client_phone') || null,
               service_id: serviceId,
               professional_id: fd.get('professional_id') || null,
-              starts_at: start.toISOString(),
-              ends_at: end.toISOString(),
+              starts_at: startsAtISO,
+              ends_at: endISO,
               status: 'confirmed',
               source: 'admin',
             });
