@@ -9,12 +9,18 @@ export function getSupabase() {
   if (!isConfigured()) {
     _usingMock = true;
     _client = createMockClient();
+    if (!_client) {
+      throw new Error('[Emerald] createMockClient() retornou undefined — verifique o return { auth, from, rpc, channel } no final de createMockClient().');
+    }
     return _client;
   }
   _client = createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     realtime: { params: { eventsPerSecond: 5 } },
   });
+  if (!_client) {
+    throw new Error('[Emerald] createClient() retornou undefined.');
+  }
   return _client;
 }
 
@@ -31,7 +37,15 @@ function createMockClient() {
       tenants: [{
         id: 'tenant-demo', name: 'Studio Aurora (DEMO)', slug: 'studio-aurora-demo',
         segment: 'salon', status: 'active', owner_id: 'demo-user',
-        settings: { open: '09:00', close: '19:00', slot_interval: 30, timezone: 'America/Sao_Paulo', default_commission_pct: 40 },
+        subscription_status: 'active', plan_id: 'demo',
+        trial_started_at: new Date().toISOString(),
+        trial_ends_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+        settings: {
+          open: '09:00', close: '19:00', slot_interval: 30,
+          timezone: 'America/Sao_Paulo', default_commission_pct: 40,
+          whatsapp: '5584999999999',
+          pending_ttl_minutes: 15,
+        },
       }],
       units: [{ id: 'unit-demo', tenant_id: 'tenant-demo', name: 'Unidade Ponta Negra', timezone: 'America/Sao_Paulo' }],
       professionals: [
@@ -74,6 +88,7 @@ function createMockClient() {
     } catch (e) {}
     return defaultState();
   }
+
   function saveState() {
     try {
       const keys = ['session','users','tenants','units','professionals','services','clients','bookings','orders','order_items','cash_registers','cash_movements','payments','schedules','time_off','resources','commissions','commission_rules'];
@@ -86,6 +101,14 @@ function createMockClient() {
   const store = loadState();
   const listeners = new Map();
   const TENANT_TABLES = new Set(['units','services','professionals','clients','bookings','orders','cash_registers','payments','commissions','commission_rules','schedules','time_off','resources']);
+
+  function effectiveStatus(tenant) {
+    if (!tenant) return 'active';
+    if (tenant.subscription_status === 'trial' && tenant.trial_ends_at && new Date(tenant.trial_ends_at) <= new Date()) {
+      return 'expired';
+    }
+    return tenant.subscription_status || 'active';
+  }
 
   function currentTenantId() {
     const uid = store.session?.user?.id;
@@ -159,6 +182,24 @@ function createMockClient() {
       async insert(v) {
         const arr = Array.isArray(v) ? v : [v];
         const tid = currentTenantId();
+        if (tid) {
+          const tenant = store.tenants.find(t => t.id === tid);
+          const status = effectiveStatus(tenant);
+          if (status === 'trial') {
+            if (table === 'professionals') {
+              const n = (store.professionals || []).filter(p => p.tenant_id === tid && p.active !== false).length;
+              if (n >= 1) return { data: null, error: { message: 'TRIAL_LIMIT_PROFESSIONALS: o plano de teste permite até 1 profissional. Faça upgrade em Planos para adicionar mais.' } };
+            }
+            if (table === 'clients') {
+              const n = (store.clients || []).filter(c => c.tenant_id === tid && !c.deleted_at).length;
+              if (n >= 5) return { data: null, error: { message: 'TRIAL_LIMIT_CLIENTS: o plano de teste permite até 5 clientes. Faça upgrade em Planos para adicionar mais.' } };
+            }
+          } else if (status === 'expired' || status === 'cancelled' || status === 'past_due') {
+            if (['professionals','clients','services','bookings','orders','cash_registers','cash_movements'].includes(table)) {
+              return { data: null, error: { message: 'SUBSCRIPTION_INACTIVE: assinatura inativa. Faça upgrade em Planos para continuar.' } };
+            }
+          }
+        }
         const target = store[table] || (store[table] = []);
         const inserted = arr.map(x => {
           const row = { ...x };
@@ -192,8 +233,11 @@ function createMockClient() {
     if (name === 'get_public_business') {
       const t = store.tenants.find(x => x.slug === args?.slug);
       if (!t) return { data: null, error: { message: 'Estabelecimento não encontrado.' } };
+      expirePendingBookings(t.id);
       return { data: {
         id: t.id, name: t.name, slug: t.slug,
+        whatsapp: (t.settings && t.settings.whatsapp) || '',
+        settings: t.settings || {},
         services: store.services.filter(s => s.tenant_id === t.id && s.active !== false),
         professionals: store.professionals.filter(p => p.tenant_id === t.id && p.active !== false),
       }, error: null };
@@ -214,6 +258,9 @@ function createMockClient() {
       const tenant = {
         id: 'tenant-' + Date.now(), name: args.p_name, slug: args.p_slug,
         segment: 'salon', status: 'active', owner_id: uid,
+        subscription_status: 'trial', plan_id: 'trial-72h',
+        trial_started_at: new Date().toISOString(),
+        trial_ends_at: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
         settings: {
           open: args.p_open || '09:00', close: args.p_close || '19:00',
           slot_interval: args.p_interval || 30, timezone: 'America/Sao_Paulo',
@@ -228,6 +275,20 @@ function createMockClient() {
   };
 
   const channel = () => ({ on() { return channel(); }, subscribe() { return channel(); }, unsubscribe() {} });
+
+  function expirePendingBookings(tenantId) {
+    const now = new Date().toISOString();
+    let count = 0;
+    (store.bookings || []).forEach(b => {
+      if (b.tenant_id === tenantId && b.status === 'requested'
+          && b.expires_at && b.expires_at < now) {
+        b.status = 'expired';
+        count++;
+      }
+    });
+    if (count > 0) saveState();
+    return count;
+  }
 
   function mockAvailability({ tenant_slug, service_id, professional_id, date }) {
     const tenant = store.tenants.find(t => t.slug === tenant_slug);
@@ -245,11 +306,16 @@ function createMockClient() {
     const allProfs = store.professionals.filter(p => p.tenant_id === tenant.id && p.active !== false);
     const targetProfs = professional_id ? allProfs.filter(p => p.id === professional_id) : allProfs;
 
-    const bookingsOnDay = store.bookings.filter(b =>
-      b.tenant_id === tenant.id &&
-      String(b.starts_at || '').startsWith(date) &&
-      ['requested','pending_payment','confirmed','in_progress'].includes(b.status)
-    );
+    const nowMs = Date.now();
+    const bookingsOnDay = store.bookings.filter(b => {
+      if (b.tenant_id !== tenant.id) return false;
+      if (!String(b.starts_at || '').startsWith(date)) return false;
+      if (['pending_payment','confirmed','in_progress'].includes(b.status)) return true;
+      if (b.status === 'requested') {
+        return !b.expires_at || new Date(b.expires_at).getTime() > nowMs;
+      }
+      return false;
+    });
 
     const slots = [];
     for (let m = openMin; m + duration <= closeMin; m += interval) {
@@ -280,8 +346,18 @@ function createMockClient() {
 
     if (args.idempotency_key) {
       const existing = store.bookings.find(b => b.idempotency_key === args.idempotency_key);
-      if (existing) return { status: 'CONFIRMED', booking_id: existing.id, confirmation_token: existing.confirmation_token };
+      if (existing) {
+        const statusMap = { requested: 'REQUESTED', confirmed: 'CONFIRMED', cancelled: 'CANCELLED', expired: 'EXPIRED' };
+        return {
+          status: statusMap[existing.status] || String(existing.status || '').toUpperCase(),
+          booking_id: existing.id,
+          confirmation_token: existing.confirmation_token,
+          expires_at: existing.expires_at,
+        };
+      }
     }
+
+    expirePendingBookings(tenant.id);
 
     const start = args.starts_at;
     const date = start.slice(0, 10);
@@ -291,11 +367,16 @@ function createMockClient() {
     const endISO = `${date}T${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}:00`;
 
     let profId = args.professional_id;
+    let profName = null;
     if (!profId) {
       const avail = mockAvailability({ tenant_slug: args.tenant_slug, service_id: args.service_id, professional_id: null, date });
       const match = (avail.slots || []).find(s => s.time === time);
       profId = match?.professional_id;
+      profName = match?.professional_name;
       if (!profId) return { status: 'CONFLICT', message: 'Este horário não está mais disponível.' };
+    } else {
+      const p = (store.professionals || []).find(x => x.id === profId);
+      profName = p?.name || null;
     }
 
     const conflict = store.bookings.some(b =>
@@ -305,21 +386,34 @@ function createMockClient() {
     );
     if (conflict) return { status: 'CONFLICT', message: 'Este horário acabou de ser reservado. Escolha outro.' };
 
+    const ttlMinutes = Number((tenant.settings && tenant.settings.pending_ttl_minutes) || 15);
     const booking = {
       id: 'b-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       tenant_id: tenant.id,
       client_name: args.client?.name, client_phone: args.client?.phone,
       professional_id: profId, service_id: args.service_id,
       starts_at: start, ends_at: endISO,
-      status: 'confirmed', source: 'public',
+      status: 'requested', source: 'public',
       idempotency_key: args.idempotency_key,
       confirmation_token: 'tok-' + Math.random().toString(36).slice(2, 12),
+      expires_at: new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString(),
       created_at: new Date().toISOString(),
     };
     store.bookings.push(booking);
     saveState(); emit('bookings', store.bookings);
-    return { status: 'CONFIRMED', booking_id: booking.id, confirmation_token: booking.confirmation_token };
+    return {
+      status: 'REQUESTED',
+      booking_id: booking.id,
+      confirmation_token: booking.confirmation_token,
+      expires_at: booking.expires_at,
+      professional_id: profId,
+      professional_name: profName,
+      service_name: service.name,
+      service_duration: service.duration_minutes,
+    };
   }
 
+  // Retorno do cliente mock — ESSENCIAL.
+  // Sem esta linha, createMockClient() retorna undefined e getSupabase() falha.
   return { auth, from, rpc, channel };
 }
