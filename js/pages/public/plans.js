@@ -1,6 +1,7 @@
 import { h, mount } from '../../utils/dom.js';
 import { currency } from '../../utils/format.js';
 import { initExitIntent } from '../../components/exitIntent.js';
+import { renderPublicFooter } from '../../components/footer.js';
 
 const PLANS = [
   {
@@ -61,7 +62,7 @@ export function renderPlans(root) {
     )
   );
 
-    mount(app, header, h('main', {}, plans));
+  mount(app, header, h('main', {}, plans), renderPublicFooter());
   return initExitIntent();
 }
 
