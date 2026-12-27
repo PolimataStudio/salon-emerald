@@ -25,7 +25,7 @@ import { renderSettings } from './pages/admin/settings.js';
 route('/', () => renderHome());
 route('/planos', () => renderPlans());
 route('/entrar', () => renderLogin());
-route('/criar-conta', () => renderSignup());
+route('/criar-conta', (params) => renderSignup(null, { params }));
 route('/recuperar-senha', () => renderRecover());
 route('/redefinir', () => { toastInfo('Fluxo de redefinição: configure o Supabase para ativar.'); navigate('/entrar'); });
 route('/termos', () => renderLegal(null, 'termos'));
