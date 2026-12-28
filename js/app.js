@@ -9,6 +9,8 @@ import { renderSignup } from './pages/public/signup.js';
 import { renderRecover } from './pages/public/recover.js';
 import { renderLegal } from './pages/public/legal.js';
 import { renderBookingPublic } from './pages/public/booking.js';
+import { renderCheckout } from './pages/public/checkout.js';
+import { renderSubscription } from './pages/admin/subscription.js';
 import { renderOperational } from './pages/admin/operational.js';
 import { renderDashboard } from './pages/admin/dashboard.js';
 import { renderAgenda } from './pages/admin/agenda.js';
@@ -32,6 +34,8 @@ route('/termos', () => renderLegal(null, 'termos'));
 route('/privacidade', () => renderLegal(null, 'privacidade'));
 route('/cookies', () => renderLegal(null, 'cookies'));
 route('/agendar/:slug', ({ slug }) => renderBookingPublic(null, { slug }));
+// Pública
+route('/checkout', (params) => renderCheckout(null, { params }));
 
 route('/app/onboarding', () => { const u = requireAuth(); if (u) renderOnboarding(null, { user: u }); });
 route('/app/dashboard', () => { const u = requireAuth(); if (u) renderDashboard(null, { user: u }); });
@@ -45,6 +49,8 @@ route('/app/caixa', () => { const u = requireAuth(); if (u) renderCash(null, { u
 route('/app/comissoes', () => { const u = requireAuth(); if (u) renderCommissions(null, { user: u }); });
 route('/app/relatorios', () => { const u = requireAuth(); if (u) renderReports(null, { user: u }); });
 route('/app/configuracoes', () => { const u = requireAuth(); if (u) renderSettings(null, { user: u }); });
+// Admin
+route('/app/assinatura', () => { const u = requireAuth(); if (u) renderSubscription(null, { user: u }); });
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

@@ -109,8 +109,7 @@ export function renderPlans(root) {
     const equiv = getEquivalentMonthly(plan, cycle);
     const savings = getSavings(plan, cycle);
     const savePct = getSavingsPct(plan, cycle);
-    const href = `#/criar-conta?plano=${plan.id}&ciclo=${cycle.id}`;
-
+    
     return h('article', { class: `plan ${plan.featured ? 'plan--featured' : ''}` },
       plan.featured ? h('div', { class: 'plan__ribbon' }, plan.featuredLabel) : null,
       h('div', { class: 'plan__name' }, plan.name),
@@ -128,8 +127,8 @@ export function renderPlans(root) {
           : null
       ),
       h('ul', { class: 'plan__features' }, plan.features.map(f => h('li', {}, f))),
-      h('div', { class: 'plan__actions' },
-        h('a', { class: 'btn btn--primary btn--block', href }, plan.cta),
+            h('div', { class: 'plan__actions' },
+        h('a', { class: 'btn btn--primary btn--block', href: `#/checkout?plano=${plan.id}&ciclo=${cycle.id}` }, plan.cta),
         h('button', {
           class: 'plan__details-link', type: 'button',
           onClick: () => openPlanDetails(plan, cycle)

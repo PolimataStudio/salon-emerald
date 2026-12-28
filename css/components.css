@@ -414,3 +414,19 @@
   .plan__price-main{font-size:var(--fs-2xl)}
   .plans-faq{margin-top:var(--s-8)}
 }
+
+/* ==================== Checkout + Assinatura ==================== */
+.checkout-page{padding:var(--s-8) var(--s-4) var(--s-16);max-width:960px;margin:0 auto}
+.checkout-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-5)}
+@media (max-width:768px){.checkout-grid{grid-template-columns:1fr}}
+.checkout-row{display:flex;justify-content:space-between;gap:var(--s-3);padding:6px 0;border-bottom:1px dashed var(--salon-line);font-size:var(--fs-sm)}
+.checkout-row:last-child{border-bottom:none}
+.checkout-row--total{font-size:var(--fs-lg);font-weight:800;border-top:2px solid var(--salon-ink);margin-top:var(--s-3);padding-top:var(--s-3);border-bottom:none}
+
+.checkout-pending{padding:var(--s-3);background:#FCF2DC;color:#8A5A0F;border-radius:var(--r-md);font-size:13px}
+.checkout-ok{padding:var(--s-3);background:#E6F4EC;color:#1B7F4B;border-radius:var(--r-md);font-size:13px;font-weight:600}
+.checkout-err{padding:var(--s-3);background:#FDECEA;color:#B42318;border-radius:var(--r-md);font-size:13px}
+.checkout-info{padding:var(--s-3);background:#E0ECF7;color:#1E4F7A;border-radius:var(--r-md);font-size:13px}
+
+.subscription-row{display:flex;justify-content:space-between;gap:var(--s-3);padding:8px 0;border-bottom:1px dashed var(--salon-line);font-size:var(--fs-sm)}
+.subscription-row:last-of-type{border-bottom:none}
