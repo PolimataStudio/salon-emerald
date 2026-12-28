@@ -33,6 +33,12 @@ export function renderCheckout(root, { params } = {}) {
   const planId = getPaypalPlanId(plan.id, cycle.id);
   const total = getTotal(plan, cycle);
 
+    // Guarda a intenção para login/onboarding saberem para onde voltar
+  try {
+    localStorage.setItem('emerald.intent.plan', plan.id);
+    localStorage.setItem('emerald.intent.cycle', cycle.id);
+  } catch (_) {}
+
   if (!planId) {
     mount(app, h('div', { class: 'checkout-page' },
       h('div', { class: 'card', style: { maxWidth: 480, margin: '80px auto' } },
@@ -62,14 +68,29 @@ export function renderCheckout(root, { params } = {}) {
     container.innerHTML = '';
     const state = authStore.get();
 
-    if (!state.session) {
+        if (!state.session) {
       container.appendChild(h('div', { class: 'card', style: { maxWidth: 480, margin: '60px auto', textAlign: 'center' } },
         h('h2', {}, 'Crie sua conta para continuar'),
         h('p', { style: { color: 'var(--salon-muted)' } },
-          'Você precisa estar logado para contratar o plano. Sua conta começa com 72 horas gratuitas.'),
+          `Você precisa estar logado para contratar o plano ${plan.name} ${cycle.label}. Sua conta começa com 72 horas gratuitas.`),
         h('a', { class: 'btn btn--primary btn--block', href: `#/criar-conta?plano=${plan.id}&ciclo=${cycle.id}` }, 'Criar conta'),
         h('p', { style: { marginTop: 'var(--s-3)', fontSize: '13px' } },
-          'Já tem conta? ', h('a', { href: '#/entrar' }, 'Entrar'))
+          'Já tem conta? ', h('a', { href: '#/entrar' }, 'Entrar'),
+          ' — depois do login você volta automaticamente para esta tela.')
+      ));
+      return;
+    }
+
+    // Guard: já tem assinatura ativa?
+    const { data: tenantsCheck } = await sb.from('tenants').select('subscription_status, plan_id, plan_cycle').eq('owner_id', state.user.id).limit(1);
+    const tCheck = tenantsCheck?.[0];
+    if (tCheck && tCheck.subscription_status === 'active') {
+      container.appendChild(h('div', { class: 'card', style: { maxWidth: 480, margin: '60px auto', textAlign: 'center' } },
+        h('h2', {}, 'Você já tem uma assinatura ativa'),
+        h('p', { style: { color: 'var(--salon-muted)' } },
+          `Plano atual: ${tCheck.plan_id} · ${tCheck.plan_cycle}. Para alterar, use "Minha assinatura".`),
+        h('a', { class: 'btn btn--primary btn--block', href: '#/app/assinatura' }, 'Ver minha assinatura'),
+        h('a', { class: 'btn btn--secondary btn--block', href: '#/app/dashboard', style: { marginTop: 'var(--s-2)' } }, 'Ir para o painel')
       ));
       return;
     }
@@ -141,6 +162,10 @@ export function renderCheckout(root, { params } = {}) {
             if (!res.ok || !json.ok) throw new Error(json.error || 'Falha ao validar assinatura.');
             toastSuccess(`Assinatura ativada: ${plan.name} ${cycle.label}.`);
             statusEl.innerHTML = `<div class="checkout-ok">✓ Assinatura ativa. Redirecionando para o painel…</div>`;
+                        try {
+              localStorage.removeItem('emerald.intent.plan');
+              localStorage.removeItem('emerald.intent.cycle');
+            } catch (_) {}
             setTimeout(() => { location.hash = '#/app/dashboard'; }, 1500);
           } catch (e) {
             statusEl.innerHTML = `<div class="checkout-err">Não foi possível confirmar agora. Se o pagamento foi aprovado, aguarde alguns minutos — a confirmação chega por webhook e sua conta será ativada automaticamente. (${e.message})</div>`;

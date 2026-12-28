@@ -47,10 +47,17 @@ export function renderLogin(root) {
     loading = true;
     const btn = form.querySelector('button[type=submit]');
     btn.classList.add('btn--loading');
-    try {
+        try {
       await signIn(email, password);
       toastSuccess('Bem-vindo de volta.');
-      location.hash = '#/app/dashboard';
+      // Se veio do checkout, volta para lá preservando plano e ciclo
+      const intentPlan = localStorage.getItem('emerald.intent.plan');
+      const intentCycle = localStorage.getItem('emerald.intent.cycle') || 'monthly';
+      if (intentPlan) {
+        location.hash = `#/checkout?plano=${intentPlan}&ciclo=${intentCycle}`;
+      } else {
+        location.hash = '#/app/dashboard';
+      }
     } catch (err) {
       toastError(err.message || 'Não foi possível entrar.');
     } finally {

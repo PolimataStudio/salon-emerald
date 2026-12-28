@@ -142,8 +142,16 @@ export function renderOnboarding(root, { user }) {
           if (error) throw new Error(error.message || 'Erro ao salvar profissional.');
         }
 
-        toastSuccess('Salão configurado.');
-        location.hash = '#/app/dashboard';
+                toastSuccess('Salão configurado.');
+
+        // Se veio da página de planos, volta para o checkout
+        const intentPlan = localStorage.getItem('emerald.intent.plan');
+        const intentCycle = localStorage.getItem('emerald.intent.cycle') || 'monthly';
+        if (intentPlan) {
+          location.hash = `#/checkout?plano=${intentPlan}&ciclo=${intentCycle}`;
+        } else {
+          location.hash = '#/app/dashboard';
+        }
       } catch (e) {
         console.error(e); toastError(e.message || 'Falha ao concluir.');
       } finally { state.saving = false; }

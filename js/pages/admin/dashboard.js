@@ -13,6 +13,36 @@ export async function renderDashboard(root, { user }) {
   const { data: tenants } = await sb.from('tenants').select();
   const tenant = tenants?.[0];
   if (!tenant) { location.hash = '#/app/onboarding'; return; }
+    // Banner: usuário tem um plano escolhido mas ainda não pagou
+  let intentBanner = null;
+  try {
+    const intentPlan = localStorage.getItem('emerald.intent.plan');
+    const intentCycle = localStorage.getItem('emerald.intent.cycle') || 'monthly';
+    if (intentPlan && tenant.subscription_status !== 'active') {
+      intentBanner = h('div', {
+        class: 'trial-banner trial-banner--active',
+        style: { borderColor: 'var(--salon-emerald)' }
+      },
+        h('div', {},
+          h('strong', {}, `Você escolheu o plano ${intentPlan} (${intentCycle})`),
+          h('p', {}, 'Conclua a contratação para ativar sua assinatura e liberar todos os recursos do plano.')
+        ),
+        h('div', { style: { display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' } },
+          h('a', { class: 'btn btn--primary btn--sm', href: `#/checkout?plano=${intentPlan}&ciclo=${intentCycle}` }, 'Concluir contratação'),
+          h('button', {
+            class: 'btn btn--tertiary btn--sm',
+            onClick: () => {
+              try {
+                localStorage.removeItem('emerald.intent.plan');
+                localStorage.removeItem('emerald.intent.cycle');
+              } catch (_) {}
+              renderDashboard(root, { user });
+            }
+          }, 'Agora não')
+        )
+      );
+    }
+  } catch (_) {}
 
   const [{ data: bookings }, { data: orders }] = await Promise.all([
     sb.from('bookings').select().limit(100),
@@ -107,9 +137,9 @@ export async function renderDashboard(root, { user }) {
         ctaLabel: 'Ir para agenda', onCta: () => location.hash = '#/app/agenda',
       });
 
-  mount(app, appShell({
+    mount(app, appShell({
     active: 'dashboard', user, title: 'Painel',
-    content: h('div', {}, birthdaysCard, linkCard, kpis, opCard, h('div', { style: { marginTop: 'var(--s-5)' } }, content)),
+    content: h('div', {}, intentBanner, birthdaysCard, linkCard, kpis, opCard, h('div', { style: { marginTop: 'var(--s-5)' } }, content)),
   }));
 }
 
