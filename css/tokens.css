@@ -1,40 +1,129 @@
-:root{
-  /* Salon brand */
-  --salon-ink:#14211C; --salon-emerald:#1E8E63; --salon-emerald-dark:#126447;
-  --salon-rose:#D9A7A0; --salon-ivory:#FAF7F2; --salon-surface:#FFFFFF;
-  --salon-line:#E5DED6; --salon-muted:#6B625B;
-  /* Semantic */
-  --success:#1B7F4B; --warning:#B7791F; --danger:#B42318; --info:#2563A6; --disabled:#A8B3AD;
-  /* Neutrals */
-  --n-0:#FFFFFF; --n-50:#F8FAF9; --n-100:#F1F5F3; --n-200:#E3EAE6; --n-300:#CBD6D1;
-  --n-400:#A8B3AD; --n-500:#7A8A82; --n-600:#5E6F67; --n-700:#3F4F47; --n-800:#24342C;
-  --n-900:#14211C; --n-1000:#0B1F17;
-  /* Typography */
-  --font-sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --font-display:"Cormorant Garamond",Georgia,serif;
-  --fs-xs:11px; --fs-sm:13px; --fs-base:15px; --fs-md:17px;
-  --fs-lg:20px; --fs-xl:24px; --fs-2xl:30px; --fs-3xl:40px; --fs-4xl:48px;
-  --lh-tight:1.15; --lh-snug:1.3; --lh-normal:1.6; --lh-relaxed:1.75;
-  /* Spacing */
-  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px;
-  --s-8:32px; --s-10:40px; --s-12:48px; --s-16:64px; --s-20:80px;
-  /* Radius */
-  --r-sm:6px; --r-md:8px; --r-lg:10px; --r-xl:14px; --r-pill:999px;
-  /* Shadow */
-  --sh-xs:0 1px 2px rgba(20,33,28,.06);
-  --sh-sm:0 2px 8px rgba(20,33,28,.06);
-  --sh-md:0 8px 24px rgba(20,33,28,.08);
-  --sh-lg:0 16px 40px rgba(20,33,28,.12);
-  --sh-focus:0 0 0 3px rgba(30,142,99,.35);
+/* Emerald Salon — Design tokens
+   Conceito: EMERALD BEAUTY TECHNOLOGY
+   Fontes carregadas em index.html (Plus Jakarta Sans + Fraunces). */
+
+:root {
+  /* ========== BRAND · EMERALD BEAUTY TECHNOLOGY ========== */
+  --emerald-deep: #173F38;
+  --emerald-deep-2: #1E4A40;
+  --emerald: #286354;
+  --emerald-2: #2F6D5C;        /* lift para hover */
+  --emerald-soft: #3F7A67;
+  --emerald-glint: #4A8573;    /* face iluminada do cristal */
+
+  --sage: #A9BDAF;
+  --sage-mist: #E0E9E1;
+  --champagne: #C9AE8B;
+  --champagne-2: #B89A72;
+  --champagne-soft: #E4D3BA;
+
+  --rose-nude: #D6AAA2;
+  --rose-nude-soft: #EBD2CC;
+
+  --warm-ivory: #F8F5F0;
+  --soft-beige: #EDE5DC;
+  --graphite: #333632;
+  --muted-gray: #858A84;
+
+  --line-soft: #E6DFD5;
+  --line-firm: #D5CCC0;
+
+  /* Superfícies */
+  --surface: #FFFFFF;
+  --surface-soft: #FCFAF7;
+  --surface-glass: rgba(255,255,255,.72);
+  --surface-glass-strong: rgba(255,255,255,.86);
+  --surface-border: rgba(255,255,255,.5);
+
+  /* Efeito esmeralda (usar com parcimônia) */
+  --emerald-sheen: radial-gradient(120% 130% at 20% 0%, rgba(201,174,139,.30) 0%, rgba(201,174,139,0) 45%);
+  --emerald-deep-grad: linear-gradient(180deg, #2F6D5C 0%, #1E4A40 100%);
+  --emerald-soft-grad: linear-gradient(180deg, #357E6B 0%, #286354 100%);
+  --emerald-band: linear-gradient(135deg, #173F38 0%, #1E4A40 55%, #286354 100%);
+  --emerald-glow-sm: 0 0 0 1px rgba(201,174,139,.18), 0 8px 20px rgba(23,63,56,.14);
+  --emerald-glow-md: 0 0 0 1px rgba(201,174,139,.22), 0 14px 36px rgba(23,63,56,.22);
+
+  /* Semânticas */
+  --success: #1B7F4B; --success-soft: #E6F4EC;
+  --warning: #B7791F; --warning-soft: #FCF2DC;
+  --danger:  #B42318; --danger-soft:  #FDECEA;
+  --info:    #2563A6; --info-soft:    #E0ECF7;
+  --disabled: #A8B3AD;
+
+  /* Neutros (compatibilidade com tabelas/legado) */
+  --n-0: #FFFFFF; --n-50: #FAF8F5; --n-100: #F4F1EC; --n-200: #E8E3DB;
+  --n-300: #CFC7BC; --n-400: #A8A096; --n-500: #7A726B; --n-600: #5A534E;
+  --n-700: #3E3833; --n-800: #2A2623; --n-900: #1A1816; --n-1000: #0F0E0D;
+
+  /* Aliases legados — mantêm o resto do código funcionando sem alterações */
+  --salon-ink: var(--graphite);
+  --salon-emerald: var(--emerald);
+  --salon-emerald-dark: var(--emerald-deep);
+  --salon-rose: var(--rose-nude);
+  --salon-ivory: var(--warm-ivory);
+  --salon-surface: var(--surface);
+  --salon-line: var(--line-soft);
+  --salon-muted: var(--muted-gray);
+
+  /* Tipografia */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+
+  --fs-xs: 11px; --fs-sm: 13px; --fs-base: 15px; --fs-md: 17px;
+  --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 30px; --fs-3xl: 40px; --fs-4xl: 52px;
+
+  --lh-tight: 1.15; --lh-snug: 1.3; --lh-normal: 1.6; --lh-relaxed: 1.75;
+
+  /* Espaçamento */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px; --s-20: 80px;
+
+  /* Raios */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
+
+  /* Sombras */
+  --sh-xs: 0 1px 2px rgba(23,63,56,.06);
+  --sh-sm: 0 2px 8px rgba(23,63,56,.06);
+  --sh-md: 0 10px 28px rgba(23,63,56,.08);
+  --sh-lg: 0 20px 48px rgba(23,63,56,.14);
+  --sh-xl: 0 32px 72px rgba(23,63,56,.18);
+  --sh-focus: 0 0 0 3px rgba(40,99,84,.28), 0 0 0 1px rgba(40,99,84,.55);
+
+  /* Glass */
+  --glass-blur: 18px;
+  --glass-blur-soft: 10px;
+  --glass-blur-strong: 24px;
+
   /* Layout */
-  --header-h:64px; --sidebar-w:240px; --sidebar-w-collapsed:72px;
-  --mobile-nav:64px; --content-max:1440px;
+  --header-h: 64px;
+  --sidebar-w: 244px;
+  --sidebar-w-collapsed: 72px;
+  --mobile-nav: 64px;
+  --content-max: 1440px;
+
   /* Motion */
-  --t-fast:150ms; --t-normal:220ms; --t-slow:320ms;
-  --ease:cubic-bezier(.2,.8,.2,1);
-  /* Z */
-  --z-dropdown:100; --z-sticky:200; --z-overlay:300; --z-modal:400; --z-toast:500;
+  --t-fast: 180ms; --t-normal: 260ms; --t-slow: 380ms;
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --ease-out: cubic-bezier(.16,1,.3,1);
+
+  /* Z-index */
+  --z-dropdown: 100; --z-sticky: 200; --z-overlay: 300;
+  --z-modal: 400; --z-toast: 500; --z-backdrop: 0;
 }
-@media (prefers-reduced-motion:reduce){
-  :root{ --t-fast:0ms; --t-normal:0ms; --t-slow:0ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 0ms; --t-normal: 0ms; --t-slow: 0ms; }
+}
+
+/* ========== GOLD — eco do ouro da marca (uso contido) ========== */
+:root {
+  --gold-1: #E8D4A6;      /* champagne claro, para texto sobre escuro */
+  --gold-2: #D4B98B;      /* champagne médio */
+  --gold-3: #B8996A;      /* champagne profundo */
+  --gold-4: #8F7448;      /* sombra do ouro */
+  --gold-sheen: linear-gradient(135deg, #F6EACD 0%, #E3CA9C 28%, #C9AE8B 55%, #B8996A 78%, #F1E1BC 100%);
+  --gold-soft: rgba(201,174,139,.22);
+  --gold-line: rgba(201,174,139,.32);
+  --gold-glow-sm: 0 0 10px rgba(201,174,139,.55);
+  --gold-glow-md: 0 0 22px rgba(201,174,139,.38);
 }
