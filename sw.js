@@ -1,7 +1,12 @@
-const CACHE = 'emerald-v5';
+const CACHE = 'emerald-v7';
 const CORE_ASSETS = [
-  './', './index.html',
-  './css/tokens.css', './css/global.css', './css/components.css', './css/layouts.css',
+  './',
+  './index.html',
+  './css/tokens.css',
+  './css/global.css',
+  './css/components.css',
+  './css/layouts.css',
+  './assets/logo/salon-emerald.svg',
 ];
 
 self.addEventListener('install', e => {
@@ -25,11 +30,15 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   if (url.hostname.includes('supabase')) return;
   if (url.pathname.startsWith('/rest/') || url.pathname.startsWith('/auth/')) return;
-  if (url.pathname.endsWith('/config.env.js')) return; // network-only
+  if (url.pathname.endsWith('/config.env.js')) return; // sempre rede
 
-  // Network-first para HTML/JS/CSS (garante código atualizado); cache como fallback offline
-  const isAppAsset = /\.(?:js|css|html|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
+  const isAppAsset =
+    /\.(?:js|css|html|webmanifest|svg)$/i.test(url.pathname) ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/index.html');
+
   if (isAppAsset) {
+    // Network-first: garante versão atualizada; cache como fallback offline
     e.respondWith(
       fetch(e.request).then(resp => {
         if (resp.ok && url.origin === location.origin) {
@@ -42,7 +51,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Demais assets (imagens, fontes): cache-first com fallback rede
+  // Imagens/fontes: cache-first com fallback rede
   e.respondWith(
     caches.match(e.request).then(r => r || fetch(e.request).then(resp => {
       if (resp.ok && url.origin === location.origin) {
