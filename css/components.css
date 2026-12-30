@@ -1142,3 +1142,80 @@
   font-size: 10px; color: rgba(255,255,255,.7);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+/* ==================== WhatsApp float (home + plans) ==================== */
+.wa-float {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 480;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #25D366;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 22px rgba(37, 211, 102, .35), 0 4px 10px rgba(0, 0, 0, .12);
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+  text-decoration: none;
+}
+.wa-float:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 12px 28px rgba(37, 211, 102, .45), 0 6px 14px rgba(0, 0, 0, .15);
+  text-decoration: none;
+}
+.wa-float:active { transform: translateY(0); }
+.wa-float__icon { display: block; line-height: 0; }
+.wa-float__pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 211, 102, .55);
+  animation: wa-pulse 2.2s var(--ease) infinite;
+  pointer-events: none;
+}
+@keyframes wa-pulse {
+  0%   { transform: scale(.9); opacity: .9; }
+  70%  { transform: scale(1.35); opacity: 0; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@media (max-width: 640px) {
+  .wa-float {
+    right: 16px;
+    bottom: calc(var(--mobile-nav, 0px) + 80px);
+    width: 52px;
+    height: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-float__pulse { animation: none; }
+  .wa-float:hover { transform: none; }
+}
+
+/* ==================== Footer socials ==================== */
+.footer-socials {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.footer-social {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--n-100);
+  color: var(--salon-ink);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+  text-decoration: none;
+}
+.footer-social:hover {
+  background: var(--salon-emerald);
+  color: #fff;
+  transform: translateY(-1px);
+  text-decoration: none;
+}
+.footer-social svg { width: 18px; height: 18px; display: block; }

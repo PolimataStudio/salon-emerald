@@ -7,6 +7,7 @@ import {
   PLANS, CYCLES, FAQ,
   getCycleById, getTotal, getEquivalentMonthly, getSavings, getSavingsPct,
 } from '../../config/plans.js';
+import { mountWhatsAppFloat, unmountWhatsAppFloat } from '../../components/whatsapp-float.js';
 
 const CYCLE_KEY = 'emerald.plans.cycle';
 let currentCycleId = (() => {
@@ -25,10 +26,11 @@ export function renderPlans(root) {
     drawMain();
   }
 
+  // ==================== Header (definido ANTES de qualquer mount) ====================
   const header = h('header', { class: 'pub-header' },
     h('a', { class: 'pub-header__brand', href: '#/' },
       h('img', { src: './assets/logo/salon-emerald.svg', alt: '' }),
-      h('strong', {}, 'Salão Emerald')
+      h('strong', {}, 'Emerald Salon')
     ),
     h('nav', { class: 'pub-nav', 'aria-label': 'Principal' },
       h('a', { href: '#/planos' }, 'Planos'),
@@ -36,15 +38,16 @@ export function renderPlans(root) {
     )
   );
 
+  // ==================== Main container + footer ====================
   const mainRoot = h('main', {});
   mount(app, header, mainRoot, renderPublicFooter());
 
+  // ==================== Componentes internos ====================
   function drawMain() {
     mainRoot.innerHTML = '';
     const cycle = getCycleById(currentCycleId);
 
     mainRoot.appendChild(h('div', { class: 'plans-page' },
-      // Hero
       h('section', { class: 'section' },
         h('div', { class: 'pub-main' },
           h('div', { style: { textAlign: 'center', marginBottom: 'var(--s-5)' } },
@@ -109,7 +112,7 @@ export function renderPlans(root) {
     const equiv = getEquivalentMonthly(plan, cycle);
     const savings = getSavings(plan, cycle);
     const savePct = getSavingsPct(plan, cycle);
-    
+
     return h('article', { class: `plan ${plan.featured ? 'plan--featured' : ''}` },
       plan.featured ? h('div', { class: 'plan__ribbon' }, plan.featuredLabel) : null,
       h('div', { class: 'plan__name' }, plan.name),
@@ -127,7 +130,7 @@ export function renderPlans(root) {
           : null
       ),
       h('ul', { class: 'plan__features' }, plan.features.map(f => h('li', {}, f))),
-            h('div', { class: 'plan__actions' },
+      h('div', { class: 'plan__actions' },
         h('a', { class: 'btn btn--primary btn--block', href: `#/checkout?plano=${plan.id}&ciclo=${cycle.id}` }, plan.cta),
         h('button', {
           class: 'plan__details-link', type: 'button',
@@ -156,9 +159,13 @@ export function renderPlans(root) {
   }
 
   function openPlanDetails(plan, cycle) {
-    const href = `#/criar-conta?plano=${plan.id}&ciclo=${cycle.id}`;
+    // Alinhado ao CTA do card: ambos levam ao checkout
+    const href = `#/checkout?plano=${plan.id}&ciclo=${cycle.id}`;
     const total = getTotal(plan, cycle);
-    const period = cycle.months === 1 ? 'mês' : cycle.months === 3 ? 'trimestre' : cycle.months === 6 ? 'semestre' : 'ano';
+    const period = cycle.months === 1 ? 'mês'
+                 : cycle.months === 3 ? 'trimestre'
+                 : cycle.months === 6 ? 'semestre'
+                 : 'ano';
 
     let modal;
     modal = openModal({
@@ -202,6 +209,14 @@ export function renderPlans(root) {
     });
   }
 
+  // ==================== Render inicial ====================
   drawMain();
-  return initExitIntent();
+
+  // ==================== Efeitos + cleanup (retorno único) ====================
+  mountWhatsAppFloat();
+  const exitCleanup = initExitIntent();
+  return () => {
+    exitCleanup?.();
+    unmountWhatsAppFloat();
+  };
 }
