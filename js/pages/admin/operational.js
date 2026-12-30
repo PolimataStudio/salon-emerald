@@ -1,7 +1,8 @@
 import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
 import { toastError } from '../../components/toast.js';
-import { formatTimeBR, formatDateBR } from '../../utils/date.js';
+import { formatTimeBR } from '../../utils/date.js';
+import { signBrandingPath } from '../../services/branding-upload.js';
 
 let _cleanup = null;
 let _pollTimer = null;
@@ -15,30 +16,122 @@ function clearTimers() {
   if (_cleanup) { try { _cleanup(); } catch (_) {} _cleanup = null; }
 }
 
+function deepClone(o) { return JSON.parse(JSON.stringify(o)); }
+
+async function loadOperationalConfig(user) {
+  try {
+    const sb = getSupabase();
+    const { data, error } = await sb.from('tenants').select('settings').eq('owner_id', user.id).limit(1);
+    if (error || !data?.[0]) return null;
+    const app = data[0].settings?.appearance;
+    if (!app?.operational) return null;
+    const op = deepClone(app.operational);
+
+    // Assina URLs (bucket privado). Se falhar, fica sem wallpaper/watermark.
+    if (op.background?.type === 'custom' && op.background.url) {
+      op.background._signedUrl = await signBrandingPath(op.background.url);
+    }
+    if (op.watermark?.enabled && op.watermark.url) {
+      op.watermark._signedUrl = await signBrandingPath(op.watermark.url);
+    }
+    return op;
+  } catch (e) {
+    console.warn('[operational] config:', e);
+    return null;
+  }
+}
+
+// Camada persistente: wallpaper + overlay + watermark
+function buildLayers(cfg) {
+  const layers = h('div', { class: 'op-layers' });
+  if (!cfg) return layers;
+
+  const bg = cfg.background || { type: 'solid' };
+  let hasBg = false;
+
+  if (bg.type === 'custom' && bg._signedUrl) {
+    layers.appendChild(h('div', {
+      class: 'op-layer-bg',
+      style: {
+        backgroundImage: `url("${bg._signedUrl}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }
+    }));
+    hasBg = true;
+  } else if ((bg.type === 'texture' || bg.type === 'abstract') && bg.textureId) {
+    const tid = bg.textureId;
+    const size = (tid === 'botanical-pattern') ? '260px 260px'
+               : (tid === 'organic-waves')     ? '420px 220px'
+               : 'cover';
+    const repeat = (tid === 'botanical-pattern' || tid === 'organic-waves') ? 'repeat' : 'no-repeat';
+    layers.appendChild(h('div', {
+      class: 'op-layer-bg',
+      style: {
+        backgroundImage: `var(--tex-${tid})`,
+        backgroundSize: size,
+        backgroundPosition: 'center',
+        backgroundRepeat: repeat,
+      }
+    }));
+    hasBg = true;
+  }
+
+  // Overlay só quando há wallpaper/textura
+  if (hasBg) {
+    const alpha = typeof bg.overlay === 'number' ? bg.overlay : 0.35;
+    if (alpha > 0) {
+      layers.appendChild(h('div', {
+        class: 'op-layer-overlay',
+        style: { background: `rgba(11,31,23,${alpha})` }
+      }));
+    }
+  }
+
+  // Marca-d'água
+  const wm = cfg.watermark || {};
+  if (wm.enabled && wm._signedUrl) {
+    const sizeCls = `op-layer-watermark--${wm.size || 'md'}`;
+    const posCls  = `op-layer-watermark--${wm.position || 'bottom-right'}`;
+    layers.appendChild(h('div', {
+      class: `op-layer-watermark ${sizeCls} ${posCls}`,
+      style: {
+        backgroundImage: `url("${wm._signedUrl}")`,
+        opacity: String(wm.opacity ?? 0.05),
+      }
+    }));
+  }
+
+  return layers;
+}
+
 export async function renderOperational(root, { user }) {
   const app = root || document.getElementById('app');
   clearTimers();
 
-  const state = {
-    loading: true,
-    error: null,
-    data: null,
-    online: navigator.onLine,
-  };
+  const state = { loading: true, error: null, data: null, online: navigator.onLine };
 
   const container = h('div', { class: 'op-shell' });
   mount(app, container);
+
+  // Config visual (wallpaper + watermark)
+  const opConfig = await loadOperationalConfig(user);
+  container.appendChild(buildLayers(opConfig));
+
+  // Conteúdo (limpo a cada draw)
+  const contentEl = h('div', { class: 'op-content' });
+  container.appendChild(contentEl);
 
   function classify(b, now) {
     const start = new Date(b.starts_at);
     const end = new Date(b.ends_at);
     const status = b.status || 'pending';
-
     if (status === 'in_progress') return { key: 'in_progress', label: 'Em atendimento', priority: 1 };
-    if (status === 'completed') return { key: 'completed', label: 'Concluído', priority: 5 };
-    if (status === 'cancelled') return { key: 'cancelled', label: 'Cancelado', priority: 6 };
-    if (status === 'no_show') return { key: 'no_show', label: 'Não compareceu', priority: 6 };
-    if (status === 'expired') return { key: 'expired', label: 'Expirado', priority: 6 };
+    if (status === 'completed')   return { key: 'completed', label: 'Concluído', priority: 5 };
+    if (status === 'cancelled')   return { key: 'cancelled', label: 'Cancelado', priority: 6 };
+    if (status === 'no_show')     return { key: 'no_show', label: 'Não compareceu', priority: 6 };
+    if (status === 'expired')     return { key: 'expired', label: 'Expirado', priority: 6 };
     if (status === 'requested' || status === 'pending_payment') {
       if (b.expires_at && new Date(b.expires_at) < now) return { key: 'expired', label: 'Expirado', priority: 6 };
       return { key: 'pending', label: 'Aguardando confirmação', priority: 0 };
@@ -71,15 +164,15 @@ export async function renderOperational(root, { user }) {
   }
 
   function draw() {
-    container.innerHTML = '';
+    contentEl.innerHTML = '';
 
     if (state.loading) {
-      container.appendChild(h('div', { class: 'op-loading' }, 'Carregando agenda…'));
+      contentEl.appendChild(h('div', { class: 'op-loading' }, 'Carregando agenda…'));
       return;
     }
 
     if (state.error) {
-      container.appendChild(h('div', { class: 'op-error' },
+      contentEl.appendChild(h('div', { class: 'op-error' },
         h('h2', {}, 'Modo Operacional'),
         h('p', {}, state.error),
         h('div', { style: { display: 'flex', gap: 'var(--s-2)', justifyContent: 'center', flexWrap: 'wrap' } },
@@ -129,7 +222,7 @@ export async function renderOperational(root, { user }) {
       );
     } else {
       const active = classified.filter(x => x.cls.priority <= 2);
-      const past = classified.filter(x => x.cls.priority > 2);
+      const past   = classified.filter(x => x.cls.priority > 2);
       body = h('div', { class: 'op-body' },
         active.length ? h('section', { class: 'op-section' },
           h('h2', { class: 'op-section__title' }, 'Agora e próximos'),
@@ -142,9 +235,8 @@ export async function renderOperational(root, { user }) {
       );
     }
 
-    container.appendChild(h('div', { class: 'op-wrap' }, header, actions, body));
+    contentEl.appendChild(h('div', { class: 'op-wrap' }, header, actions, body));
 
-    // Relógio ao vivo
     updateClock();
     if (_clockTimer) clearInterval(_clockTimer);
     _clockTimer = setInterval(updateClock, 1000);
@@ -173,37 +265,25 @@ export async function renderOperational(root, { user }) {
 
   function toggleFullscreen() {
     const el = document.documentElement;
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    } else {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else {
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (req) {
-        const r = req.call(el);
-        if (r && r.catch) r.catch(() => toastError('Não foi possível entrar em tela cheia. Tente F11.'));
-      } else {
-        toastError('Tela cheia não suportada neste navegador. Use F11.');
-      }
+      if (req) { const r = req.call(el); if (r && r.catch) r.catch(() => toastError('Não foi possível entrar em tela cheia. Tente F11.')); }
+      else toastError('Tela cheia não suportada neste navegador. Use F11.');
     }
   }
 
-  // Eventos de rede
   const onOnline = () => { state.online = true; fetchAgenda(); };
   const onOffline = () => { state.online = false; draw(); };
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);
 
-  // Pausa polling quando aba oculta
   const onVisibility = () => {
-    if (document.hidden) {
-      if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
-    } else {
-      fetchAgenda();
-      if (!_pollTimer) _pollTimer = setInterval(fetchAgenda, 30000);
-    }
+    if (document.hidden) { if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; } }
+    else { fetchAgenda(); if (!_pollTimer) _pollTimer = setInterval(fetchAgenda, 30000); }
   };
   document.addEventListener('visibilitychange', onVisibility);
 
-  // Realtime (best-effort)
   try {
     const sb = getSupabase();
     if (sb && typeof sb.channel === 'function') {
@@ -213,20 +293,14 @@ export async function renderOperational(root, { user }) {
     }
   } catch (_) { /* realtime opcional */ }
 
-  // Polling fallback
   _pollTimer = setInterval(fetchAgenda, 30000);
-
   _cleanup = () => {
     window.removeEventListener('online', onOnline);
     window.removeEventListener('offline', onOffline);
     document.removeEventListener('visibilitychange', onVisibility);
   };
 
-  // Carga inicial
   fetchAgenda();
 
-  // Retorna cleanup para o router chamar na próxima navegação
-  return function opCleanup() {
-    clearTimers();
-  };
+  return function opCleanup() { clearTimers(); };
 }

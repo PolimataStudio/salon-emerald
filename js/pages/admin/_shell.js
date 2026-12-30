@@ -2,6 +2,7 @@ import { h } from '../../utils/dom.js';
 import { signOut } from '../../core/auth.js';
 import { navigate } from '../../router.js';
 import { getSupabase, isMock } from '../../core/supabase.js';
+import { getCurrentAppearance } from '../../core/theme-engine.js';
 
 const NAV = [
   { key:'dashboard',    label:'Painel',           href:'#/app/dashboard',    icon:'dashboard' },
@@ -73,6 +74,9 @@ function iconSvg(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name] || ''}</svg>`;
 }
 
+const PRODUCT_LOGO = './assets/logo/salon-emerald.svg';
+const PRODUCT_NAME = 'Emerald Salon';
+
 export function appShell({ active, user, title, content, actions }) {
   const nav = h('nav', { class:'sidebar__nav', 'aria-label':'Navegação principal' },
     NAV.map(item => h('a', {
@@ -102,10 +106,48 @@ export function appShell({ active, user, title, content, actions }) {
       .catch(() => {});
   }
 
+  // ==================== Brand (tenant ou produto) ====================
+  // Preferência: logoDarkUrl (versão clara para fundos escuros) > logoUrl > symbolUrl > produto.
+  // Como o sidebar é escuro, o "dark logo" é o mais adequado quando existe.
+  const appearance = getCurrentAppearance();
+  const brand = appearance?.branding || {};
+  const customLogo = brand.logoDarkUrl || brand.logoUrl || brand.symbolUrl || null;
+  const logoSrc = customLogo || PRODUCT_LOGO;
+  const brandName = brand.displayName || PRODUCT_NAME;
+
+  const imgAttrs = { src: logoSrc, alt: '' };
+  if (customLogo) {
+    imgAttrs.style = {
+      height: '32px',
+      width: 'auto',
+      maxWidth: '120px',
+      objectFit: 'contain',
+      objectPosition: 'left center',
+      borderRadius: '4px',
+    };
+    imgAttrs.onError = (e) => {
+      const target = e.target;
+      if (target.src && !target.src.endsWith('salon-emerald.svg')) {
+        target.src = PRODUCT_LOGO;
+        target.style.cssText = '';
+      }
+    };
+  }
+
+  const strongAttrs = {};
+  if (customLogo) {
+    strongAttrs.style = {
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      maxWidth: '120px',
+    };
+  }
+
   const sidebar = h('aside', { class:'sidebar' },
     h('a', { class:'sidebar__brand', href:'#/app/dashboard' },
-      h('img', { src:'./assets/logo/salon-emerald.svg', alt:'' }),
-      h('strong', {}, 'Emerald Salon')
+      h('img', imgAttrs),
+      h('strong', strongAttrs, brandName)
     ),
     nav,
     foot

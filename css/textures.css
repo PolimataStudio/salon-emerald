@@ -1,0 +1,93 @@
+/* Emerald Salon — Biblioteca de texturas (100% CSS/SVG, sem assets externos)
+   Uso:
+     .tex--<id>         → aplica como background-image (cards, painéis, wallpaper)
+     .tex-text--<id>    → aplica com background-clip: text (títulos display)
+     .tex-btn--<id>     → aplica como camada ::before em botões (com opacidade)
+   Controlar intensidade via variável --tex-opacity (0–1). */
+
+/* ==================== VARIÁVEIS DE TEXTURA ==================== */
+:root {
+  /* ---------- typography ---------- */
+  --tex-champagne-metallic: linear-gradient(135deg, #F6EACD 0%, #E3CA9C 28%, #C9AE8B 55%, #B8996A 78%, #F1E1BC 100%);
+  --tex-emerald-metallic:   linear-gradient(135deg, #2F6D5C 0%, #173F38 45%, #4A8573 70%, #1E4A40 100%);
+  --tex-soft-metallic:      linear-gradient(135deg, #F7F7F9 0%, #DDE1E5 40%, #FFFFFF 70%, #C7CDD3 100%);
+  --tex-subtle-grain:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+
+  /* ---------- buttons ---------- */
+  --tex-emerald-satin:      linear-gradient(135deg, #357E6B 0%, #286354 40%, #1E4A40 80%, #2F6D5C 100%);
+  --tex-champagne:          linear-gradient(135deg, #E3CA9C 0%, #C9AE8B 45%, #B8996A 78%, #E3CA9C 100%);
+  --tex-soft-velvet:        radial-gradient(60% 80% at 30% 20%, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 60%);
+  --tex-botanical-btn:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40' viewBox='0 0 120 40'%3E%3Cg fill='none' stroke='%23A8BFA9' stroke-width='0.8' opacity='0.45'%3E%3Cpath d='M10 20 Q25 8 40 20 Q25 32 10 20 Z'/%3E%3Cpath d='M60 15 Q75 3 90 15 Q75 27 60 15 Z'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* ---------- surfaces ---------- */
+  --tex-soft-linen:         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 8 8'%3E%3Cpath d='M0 0h8v1H0zM0 4h8v1H0z' fill='%23C9AE8B' opacity='0.18'/%3E%3Cpath d='M0 0v8h1V0zM4 0v8h1V0z' fill='%23C9AE8B' opacity='0.12'/%3E%3C/svg%3E");
+  --tex-fine-grain:         url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+  --tex-matte-paper:        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.55' numOctaves='2' stitchTiles='stitch'/%3E%3CfeGaussianBlur stdDeviation='0.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.35'/%3E%3C/svg%3E");
+  --tex-subtle-stone:       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cdefs%3E%3CradialGradient id='a' cx='25%25' cy='30%25'%3E%3Cstop offset='0%25' stop-color='%23B7B0A6' stop-opacity='0.28'/%3E%3Cstop offset='100%25' stop-color='%23B7B0A6' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='b' cx='75%25' cy='70%25'%3E%3Cstop offset='0%25' stop-color='%238F8778' stop-opacity='0.22'/%3E%3Cstop offset='100%25' stop-color='%238F8778' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23a)'/%3E%3Crect width='100%25' height='100%25' fill='url(%23b)'/%3E%3C/svg%3E");
+
+  /* ---------- backgrounds ---------- */
+  --tex-botanical-pattern:  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23A8BFA9' stroke-width='1' opacity='0.4'%3E%3Cpath d='M20 40 Q40 20 60 40 Q40 60 20 40 Z'/%3E%3Cpath d='M120 80 Q140 60 160 80 Q140 100 120 80 Z'/%3E%3Cpath d='M60 140 Q80 120 100 140 Q80 160 60 140 Z'/%3E%3Cpath d='M150 150 Q165 135 180 150 Q165 165 150 150 Z'/%3E%3C/g%3E%3C/svg%3E");
+  --tex-organic-waves:      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='200' viewBox='0 0 400 200'%3E%3Cg fill='none' stroke='%23A8BFA9' stroke-width='1' opacity='0.42'%3E%3Cpath d='M0 100 Q100 60 200 100 T400 100'/%3E%3Cpath d='M0 130 Q100 90 200 130 T400 130'/%3E%3Cpath d='M0 70 Q100 30 200 70 T400 70'/%3E%3C/g%3E%3C/svg%3E");
+  --tex-soft-marble:        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'%3E%3Cdefs%3E%3CradialGradient id='a' cx='30%25' cy='30%25'%3E%3Cstop offset='0%25' stop-color='%23D6AAA2' stop-opacity='0.18'/%3E%3Cstop offset='100%25' stop-color='%23D6AAA2' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='b' cx='70%25' cy='60%25'%3E%3Cstop offset='0%25' stop-color='%23C9AE8B' stop-opacity='0.22'/%3E%3Cstop offset='100%25' stop-color='%23C9AE8B' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='c' cx='50%25' cy='80%25'%3E%3Cstop offset='0%25' stop-color='%23A9BDAF' stop-opacity='0.18'/%3E%3Cstop offset='100%25' stop-color='%23A9BDAF' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23a)'/%3E%3Crect width='100%25' height='100%25' fill='url(%23b)'/%3E%3Crect width='100%25' height='100%25' fill='url(%23c)'/%3E%3C/svg%3E");
+  --tex-abstract-emerald:   radial-gradient(60% 60% at 30% 30%, rgba(169,189,175,.45) 0%, rgba(169,189,175,0) 60%), radial-gradient(60% 60% at 80% 70%, rgba(201,174,139,.28) 0%, rgba(201,174,139,0) 60%), linear-gradient(180deg, #173F38 0%, #0B1F17 100%);
+}
+
+/* ==================== APLICAÇÃO: classes utilitárias ==================== */
+
+/* --- typography (text-clip) --- */
+.tex-text--champagne-metallic { background-image: var(--tex-champagne-metallic); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; background-size: 200% 200%; background-repeat: no-repeat; }
+.tex-text--emerald-metallic   { background-image: var(--tex-emerald-metallic);   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; background-size: 200% 200%; background-repeat: no-repeat; }
+.tex-text--soft-metallic      { background-image: var(--tex-soft-metallic);      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; background-size: 200% 200%; background-repeat: no-repeat; }
+.tex-text--subtle-grain       { background-image: var(--tex-subtle-grain);       -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; background-size: 200% 200%; background-repeat: repeat; }
+
+/* --- buttons (camada ::before) --- */
+.tex-btn--emerald-satin,
+.tex-btn--champagne,
+.tex-btn--soft-velvet,
+.tex-btn--botanical { position: relative; overflow: hidden; }
+.tex-btn--emerald-satin::before,
+.tex-btn--champagne::before,
+.tex-btn--soft-velvet::before,
+.tex-btn--botanical::before {
+  content: "";
+  position: absolute; inset: 0;
+  opacity: var(--tex-opacity, 0.35);
+  pointer-events: none;
+  border-radius: inherit;
+  mix-blend-mode: soft-light;
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+}
+.tex-btn--emerald-satin::before { background-image: var(--tex-emerald-satin); }
+.tex-btn--champagne::before     { background-image: var(--tex-champagne); }
+.tex-btn--soft-velvet::before   { background-image: var(--tex-soft-velvet); }
+.tex-btn--botanical::before     { background-image: var(--tex-botanical-btn); background-size: auto; background-repeat: repeat; }
+.tex-btn--emerald-satin > *,
+.tex-btn--champagne > *,
+.tex-btn--soft-velvet > *,
+.tex-btn--botanical > * { position: relative; z-index: 1; }
+
+/* --- surfaces (background-image) --- */
+.tex--soft-linen, .tex--fine-grain, .tex--matte-paper, .tex--subtle-stone {
+  background-repeat: repeat;
+  background-size: 220px 220px;
+  background-blend-mode: multiply;
+}
+.tex--soft-linen    { background-image: var(--tex-soft-linen); }
+.tex--fine-grain    { background-image: var(--tex-fine-grain); }
+.tex--matte-paper   { background-image: var(--tex-matte-paper); }
+.tex--subtle-stone  { background-image: var(--tex-subtle-stone); background-size: 320px 320px; }
+
+/* --- backgrounds --- */
+.tex--botanical-pattern { background-image: var(--tex-botanical-pattern); background-size: 260px 260px; background-repeat: repeat; }
+.tex--organic-waves     { background-image: var(--tex-organic-waves);     background-size: 420px 220px; background-repeat: repeat; }
+.tex--soft-marble       { background-image: var(--tex-soft-marble);       background-size: cover;       background-repeat: no-repeat; }
+.tex--abstract-emerald  { background-image: var(--tex-abstract-emerald);  background-size: cover;       background-repeat: no-repeat; }
+
+/* ==================== Acessibilidade ==================== */
+@media (prefers-reduced-motion: reduce) {
+  .tex-text--champagne-metallic,
+  .tex-text--emerald-metallic,
+  .tex-text--soft-metallic,
+  .tex-text--subtle-grain { background-size: 100% 100%; }
+}

@@ -1,5 +1,6 @@
 import { isConfigured } from './config.js';
 import { initAuth, requireAuth } from './core/auth.js';
+import { initThemeEngine } from './core/theme-engine.js';
 import { startRouter, route, navigate } from './router.js';
 import { toastInfo } from './components/toast.js';
 import { renderHome } from './pages/public/home.js';
@@ -23,6 +24,7 @@ import { renderCash } from './pages/admin/cash.js';
 import { renderCommissions } from './pages/admin/commissions.js';
 import { renderReports } from './pages/admin/reports.js';
 import { renderSettings } from './pages/admin/settings.js';
+import { renderStudio } from './pages/admin/studio.js';
 
 route('/', () => renderHome());
 route('/planos', () => renderPlans());
@@ -34,12 +36,11 @@ route('/termos', () => renderLegal(null, 'termos'));
 route('/privacidade', () => renderLegal(null, 'privacidade'));
 route('/cookies', () => renderLegal(null, 'cookies'));
 route('/agendar/:slug', ({ slug }) => renderBookingPublic(null, { slug }));
-// Pública
 route('/checkout', (params) => renderCheckout(null, { params }));
 
 route('/app/onboarding', () => { const u = requireAuth(); if (u) renderOnboarding(null, { user: u }); });
 route('/app/dashboard', () => { const u = requireAuth(); if (u) renderDashboard(null, { user: u }); });
-route('/app/operacional', () => { const u = requireAuth(); if (!u) return; return renderOperational(null, { user: u });});
+route('/app/operacional', () => { const u = requireAuth(); if (!u) return; return renderOperational(null, { user: u }); });
 route('/app/agenda', (params) => { const u = requireAuth(); if (u) renderAgenda(null, { user: u, params }); });
 route('/app/clientes', () => { const u = requireAuth(); if (u) renderClients(null, { user: u }); });
 route('/app/profissionais', () => { const u = requireAuth(); if (u) renderProfessionals(null, { user: u }); });
@@ -49,7 +50,7 @@ route('/app/caixa', () => { const u = requireAuth(); if (u) renderCash(null, { u
 route('/app/comissoes', () => { const u = requireAuth(); if (u) renderCommissions(null, { user: u }); });
 route('/app/relatorios', () => { const u = requireAuth(); if (u) renderReports(null, { user: u }); });
 route('/app/configuracoes', () => { const u = requireAuth(); if (u) renderSettings(null, { user: u }); });
-// Admin
+route('/app/estudio', () => { const u = requireAuth(); if (u) renderStudio(null, { user: u }); });
 route('/app/assinatura', () => { const u = requireAuth(); if (u) renderSubscription(null, { user: u }); });
 
 if ('serviceWorker' in navigator) {
@@ -61,5 +62,6 @@ if ('serviceWorker' in navigator) {
   if (!isConfigured()) {
     console.warn('[Emerald] Supabase não configurado. Defina SUPABASE_URL e SUPABASE_ANON_KEY em js/config.env.js.');
   }
+  initThemeEngine();
   startRouter();
 })();

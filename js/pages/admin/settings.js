@@ -223,7 +223,12 @@ export async function renderSettings(root, { user }) {
     )
   );
 
-  mount(app, appShell({ active: 'settings', user, title: 'Configurações', content }));
+    const headerActions = h('a', {
+    class: 'btn btn--primary btn--sm',
+    href: '#/app/estudio',
+  }, 'Abrir Emerald Studio');
+
+  mount(app, appShell({ active: 'settings', user, title: 'Configurações', actions: headerActions, content }));
 }
 
 function supportStatusLabel(s) {

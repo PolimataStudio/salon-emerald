@@ -5,16 +5,26 @@ import { toastError, toastSuccess } from '../../components/toast.js';
 import { currency, phoneBR, phoneE164BR } from '../../utils/format.js';
 import { addDaysISO, todayISO, weekdayShort, tenantLocalToUTC } from '../../utils/date.js';
 
+function mixHex(hex, delta) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex || '')) return hex;
+  const n = parseInt(hex.replace('#', ''), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  if (delta >= 0) { r += (255 - r) * delta; g += (255 - g) * delta; b += (255 - b) * delta; }
+  else { r *= (1 + delta); g *= (1 + delta); b *= (1 + delta); }
+  const toH = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return '#' + toH(r) + toH(g) + toH(b);
+}
+
 export function renderBookingPublic(root, { slug }) {
   const app = root || document.getElementById('app');
   const state = {
     loading: true, error: null, business: null,
+    branding: null,
     step: 1,
     services: [],
     professional: null,
     date: todayISO(), time: null, availability: null,
     client: { name: '', phone: '' },
-    loadingSlots: false,
   };
 
   const container = h('div', { class: 'booking' });
@@ -33,6 +43,22 @@ export function renderBookingPublic(root, { slug }) {
           : (error?.message || 'Estabelecimento não encontrado.'));
       }
       state.business = data;
+
+      // Branding (opcional — pode falhar se a migration 027 ainda não foi aplicada)
+      let brandingData = null;
+      try {
+        const bRes = await sb.rpc('get_public_tenant_branding', { p_slug: slug });
+        if (!bRes?.error && bRes?.data && !bRes.data.error) {
+          brandingData = bRes.data;
+        }
+      } catch (_) { /* branding é opcional */ }
+
+      state.branding = brandingData || {
+        display_name: data.name,
+        primary_color: null,
+        logo_url: null,
+      };
+
       state.loading = false;
       draw();
     } catch (e) {
@@ -48,12 +74,32 @@ export function renderBookingPublic(root, { slug }) {
 
   function draw() {
     container.innerHTML = '';
+
+    const brandName = state.branding?.display_name || state.business.name;
+    const brandLogo = state.branding?.logo_url;
+
+    const heroOverlay = h('div', { class: 'booking__hero-overlay' });
+    if (brandLogo) {
+      heroOverlay.appendChild(h('img', {
+        src: brandLogo,
+        alt: '',
+        style: {
+          width: '44px', height: '44px',
+          objectFit: 'contain',
+          marginBottom: 'var(--s-2)',
+          padding: '6px',
+          borderRadius: '10px',
+          background: 'rgba(255,255,255,.14)',
+          border: '1px solid rgba(255,255,255,.28)',
+        }
+      }));
+    }
+    heroOverlay.appendChild(h('h1', {}, brandName));
+    heroOverlay.appendChild(h('p', { style: { color: 'rgba(255,255,255,.85)', margin: 0 } }, 'Agende seu horário online'));
+
     container.appendChild(h('div', { class: 'booking__hero' },
       h('img', { src: 'https://images.unsplash.com/photo-1600948836101-f9ffda59d250?auto=format&fit=crop&w=1200&q=70', alt: '' }),
-      h('div', { class: 'booking__hero-overlay' },
-        h('h1', {}, state.business.name),
-        h('p', { style: { color: 'rgba(255,255,255,.85)', margin: 0 } }, 'Agende seu horário online')
-      )
+      heroOverlay
     ));
 
     container.appendChild(h('div', { class: 'booking__steps' }, [1, 2, 3, 4].map(i =>
@@ -92,8 +138,7 @@ export function renderBookingPublic(root, { slug }) {
     }
 
     const continueBtn = h('button', {
-      class: 'btn btn--primary btn--block',
-      type: 'button',
+      class: 'btn btn--primary btn--block', type: 'button',
       disabled: selected.size === 0,
       onClick: () => {
         state.services = list.filter(s => selected.has(s.id));
@@ -105,8 +150,7 @@ export function renderBookingPublic(root, { slug }) {
     const items = list.map(s => {
       const isSel = selected.has(s.id);
       const btn = h('button', {
-        class: `choice ${isSel ? 'is-selected' : ''}`,
-        type: 'button',
+        class: `choice ${isSel ? 'is-selected' : ''}`, type: 'button',
         onClick: () => {
           if (selected.has(s.id)) selected.delete(s.id);
           else selected.add(s.id);
@@ -231,6 +275,18 @@ export function renderBookingPublic(root, { slug }) {
   }
 
   function stepConfirm() {
+    const primaryColor = state.branding?.primary_color;
+
+    const submitBtn = h('button', {
+      class: 'btn btn--primary', type: 'submit', style: { flex: 1 }
+    }, 'Confirmar agendamento');
+
+    if (primaryColor && /^#[0-9a-fA-F]{6}$/.test(primaryColor)) {
+      submitBtn.style.setProperty('--tenant-primary', primaryColor);
+      submitBtn.style.setProperty('--tenant-primary-2', mixHex(primaryColor, 0.15));
+      submitBtn.style.setProperty('--tenant-primary-deep', mixHex(primaryColor, -0.15));
+    }
+
     const form = h('form', { class: 'form' },
       h('h2', { style: { marginBottom: 'var(--s-4)' } }, 'Confirme seus dados'),
       h('div', { class: 'card', style: { marginBottom: 'var(--s-4)' } },
@@ -256,7 +312,7 @@ export function renderBookingPublic(root, { slug }) {
       ),
       h('div', { style: { display: 'flex', gap: 'var(--s-2)' } },
         h('button', { class: 'btn btn--secondary', type: 'button', onClick: () => { state.step = 3; draw(); } }, 'Voltar'),
-        h('button', { class: 'btn btn--primary', type: 'submit', style: { flex: 1 } }, 'Confirmar agendamento')
+        submitBtn
       )
     );
     form.addEventListener('submit', async (e) => {
@@ -296,7 +352,7 @@ export function renderBookingPublic(root, { slug }) {
     const dur = srvList.reduce((acc, s) => acc + Number(s.duration_minutes || 0), 0);
     const price = srvList.reduce((acc, s) => acc + Number(s.price || 0), 0);
     return [
-      'Olá! Acabei de registrar uma solicitação de agendamento pelo Salão Emerald.',
+      'Olá! Acabei de registrar uma solicitação de agendamento pelo Emerald Salon.',
       '',
       `Estabelecimento: ${state.business.name}`,
       `Cliente: ${state.client.name}`,

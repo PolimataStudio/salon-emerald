@@ -1,61 +1,77 @@
 /* Emerald Salon — Design tokens
    Conceito: EMERALD BEAUTY TECHNOLOGY
-   Fontes carregadas em index.html (Plus Jakarta Sans + Fraunces). */
+   Fontes carregadas em index.html (Plus Jakarta Sans + Fraunces).
 
+   Camada tenant: as --tenant-* são sobrescritas em runtime pelo theme-engine.js
+   (Emerald Studio). Os defaults abaixo equivalem ao preset Emerald Original. */
+
+/* ========== TENANT LAYER (defaults = Emerald Original) ========== */
 :root {
-  /* ========== BRAND · EMERALD BEAUTY TECHNOLOGY ========== */
-  --emerald-deep: #173F38;
-  --emerald-deep-2: #1E4A40;
-  --emerald: #286354;
-  --emerald-2: #2F6D5C;        /* lift para hover */
-  --emerald-soft: #3F7A67;
-  --emerald-glint: #4A8573;    /* face iluminada do cristal */
+  --tenant-primary: #286354;
+  --tenant-primary-2: #2F6D5C;
+  --tenant-primary-deep: #1E4A40;
+  --tenant-secondary: #A9BDAF;
+  --tenant-accent: #C9AE8B;
+  --tenant-background: #F8F5F0;
+  --tenant-surface: #FFFFFF;
+  --tenant-text: #333632;
+  --tenant-border: #E6DFD5;
+}
 
-  --sage: #A9BDAF;
+/* ========== BRAND · EMERALD BEAUTY TECHNOLOGY ========== */
+:root {
+  --emerald-deep: var(--tenant-primary-deep);
+  --emerald-deep-2: var(--tenant-primary-deep);
+  --emerald: var(--tenant-primary);
+  --emerald-2: var(--tenant-primary-2);
+  --emerald-soft: var(--tenant-primary-2);
+  --emerald-glint: #4A8573;
+
+  --sage: var(--tenant-secondary);
   --sage-mist: #E0E9E1;
-  --champagne: #C9AE8B;
+  --champagne: var(--tenant-accent);
   --champagne-2: #B89A72;
   --champagne-soft: #E4D3BA;
 
   --rose-nude: #D6AAA2;
   --rose-nude-soft: #EBD2CC;
 
-  --warm-ivory: #F8F5F0;
+  --warm-ivory: var(--tenant-background);
   --soft-beige: #EDE5DC;
-  --graphite: #333632;
+  --graphite: var(--tenant-text);
   --muted-gray: #858A84;
 
-  --line-soft: #E6DFD5;
+  --line-soft: var(--tenant-border);
   --line-firm: #D5CCC0;
 
   /* Superfícies */
-  --surface: #FFFFFF;
+  --surface: var(--tenant-surface);
   --surface-soft: #FCFAF7;
   --surface-glass: rgba(255,255,255,.72);
   --surface-glass-strong: rgba(255,255,255,.86);
   --surface-border: rgba(255,255,255,.5);
 
-  /* Efeito esmeralda (usar com parcimônia) */
+  /* Efeito esmeralda (derivado de primary) */
   --emerald-sheen: radial-gradient(120% 130% at 20% 0%, rgba(201,174,139,.30) 0%, rgba(201,174,139,0) 45%);
-  --emerald-deep-grad: linear-gradient(180deg, #2F6D5C 0%, #1E4A40 100%);
-  --emerald-soft-grad: linear-gradient(180deg, #357E6B 0%, #286354 100%);
-  --emerald-band: linear-gradient(135deg, #173F38 0%, #1E4A40 55%, #286354 100%);
+  --emerald-deep-grad: linear-gradient(180deg, var(--tenant-primary-2) 0%, var(--tenant-primary-deep) 100%);
+  --emerald-soft-grad: linear-gradient(180deg, var(--tenant-primary-2) 0%, var(--tenant-primary) 100%);
+  --emerald-band: linear-gradient(135deg, var(--tenant-primary-deep) 0%, var(--tenant-primary-deep) 55%, var(--tenant-primary) 100%);
   --emerald-glow-sm: 0 0 0 1px rgba(201,174,139,.18), 0 8px 20px rgba(23,63,56,.14);
   --emerald-glow-md: 0 0 0 1px rgba(201,174,139,.22), 0 14px 36px rgba(23,63,56,.22);
 
-  /* Semânticas */
+  /* Semânticas — sempre preservadas (não sobrescritas pelo tenant) */
   --success: #1B7F4B; --success-soft: #E6F4EC;
   --warning: #B7791F; --warning-soft: #FCF2DC;
   --danger:  #B42318; --danger-soft:  #FDECEA;
   --info:    #2563A6; --info-soft:    #E0ECF7;
   --disabled: #A8B3AD;
 
-  /* Neutros (compatibilidade com tabelas/legado) */
+  /* Neutros */
   --n-0: #FFFFFF; --n-50: #FAF8F5; --n-100: #F4F1EC; --n-200: #E8E3DB;
   --n-300: #CFC7BC; --n-400: #A8A096; --n-500: #7A726B; --n-600: #5A534E;
   --n-700: #3E3833; --n-800: #2A2623; --n-900: #1A1816; --n-1000: #0F0E0D;
 
-  /* Aliases legados — mantêm o resto do código funcionando sem alterações */
+  /* Aliases legados */
   --salon-ink: var(--graphite);
   --salon-emerald: var(--emerald);
   --salon-emerald-dark: var(--emerald-deep);
@@ -68,10 +84,8 @@
   /* Tipografia */
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
-
   --fs-xs: 11px; --fs-sm: 13px; --fs-base: 15px; --fs-md: 17px;
   --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 30px; --fs-3xl: 40px; --fs-4xl: 52px;
-
   --lh-tight: 1.15; --lh-snug: 1.3; --lh-normal: 1.6; --lh-relaxed: 1.75;
 
   /* Espaçamento */
@@ -117,10 +131,10 @@
 
 /* ========== GOLD — eco do ouro da marca (uso contido) ========== */
 :root {
-  --gold-1: #E8D4A6;      /* champagne claro, para texto sobre escuro */
-  --gold-2: #D4B98B;      /* champagne médio */
-  --gold-3: #B8996A;      /* champagne profundo */
-  --gold-4: #8F7448;      /* sombra do ouro */
+  --gold-1: #E8D4A6;
+  --gold-2: #D4B98B;
+  --gold-3: #B8996A;
+  --gold-4: #8F7448;
   --gold-sheen: linear-gradient(135deg, #F6EACD 0%, #E3CA9C 28%, #C9AE8B 55%, #B8996A 78%, #F1E1BC 100%);
   --gold-soft: rgba(201,174,139,.22);
   --gold-line: rgba(201,174,139,.32);

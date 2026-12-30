@@ -1,0 +1,173 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-29",
+  "note": "Texturas 100% CSS/SVG. Nenhum arquivo de imagem externo. Todas originais do projeto.",
+  "categories": {
+    "typography": "Aplicadas em h1/h2, marca, badges. Usa background-clip: text.",
+    "buttons":    "Aplicadas como camada em ::before do botão, com opacidade controlada.",
+    "surfaces":   "Aplicadas como background-image em cards, modais, painéis.",
+    "backgrounds":"Aplicadas no wallpaper global (body::before) e na Tela Operacional."
+  },
+  "textures": [
+    {
+      "id": "champagne-metallic",
+      "name": "Champagne Metallic",
+      "category": "typography",
+      "cssVar": "--tex-champagne-metallic",
+      "targets": ["headings", "brand-elements"],
+      "defaultOpacity": 0.85,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "emerald-metallic",
+      "name": "Emerald Metallic",
+      "category": "typography",
+      "cssVar": "--tex-emerald-metallic",
+      "targets": ["headings", "brand-elements"],
+      "defaultOpacity": 0.85,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "soft-metallic",
+      "name": "Soft Metallic",
+      "category": "typography",
+      "cssVar": "--tex-soft-metallic",
+      "targets": ["headings"],
+      "defaultOpacity": 0.8,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "subtle-grain",
+      "name": "Subtle Grain",
+      "category": "typography",
+      "cssVar": "--tex-subtle-grain",
+      "targets": ["headings"],
+      "defaultOpacity": 0.6,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "emerald-satin",
+      "name": "Emerald Satin",
+      "category": "buttons",
+      "cssVar": "--tex-emerald-satin",
+      "targets": ["buttons-primary"],
+      "defaultOpacity": 0.4,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "champagne",
+      "name": "Champagne",
+      "category": "buttons",
+      "cssVar": "--tex-champagne",
+      "targets": ["buttons-primary", "buttons-secondary"],
+      "defaultOpacity": 0.35,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "soft-velvet",
+      "name": "Soft Velvet",
+      "category": "buttons",
+      "cssVar": "--tex-soft-velvet",
+      "targets": ["buttons-primary", "buttons-secondary"],
+      "defaultOpacity": 0.3,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "botanical",
+      "name": "Botanical",
+      "category": "buttons",
+      "cssVar": "--tex-botanical-btn",
+      "targets": ["buttons-secondary"],
+      "defaultOpacity": 0.3,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "soft-linen",
+      "name": "Soft Linen",
+      "category": "surfaces",
+      "cssVar": "--tex-soft-linen",
+      "targets": ["cards", "modals"],
+      "defaultOpacity": 0.6,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "fine-grain",
+      "name": "Fine Grain",
+      "category": "surfaces",
+      "cssVar": "--tex-fine-grain",
+      "targets": ["cards"],
+      "defaultOpacity": 0.5,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "matte-paper",
+      "name": "Matte Paper",
+      "category": "surfaces",
+      "cssVar": "--tex-matte-paper",
+      "targets": ["cards", "modals"],
+      "defaultOpacity": 0.5,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "subtle-stone",
+      "name": "Subtle Stone",
+      "category": "surfaces",
+      "cssVar": "--tex-subtle-stone",
+      "targets": ["cards"],
+      "defaultOpacity": 0.55,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "botanical-pattern",
+      "name": "Botanical Pattern",
+      "category": "backgrounds",
+      "cssVar": "--tex-botanical-pattern",
+      "targets": ["page-background", "operational"],
+      "defaultOpacity": 0.45,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "organic-waves",
+      "name": "Organic Waves",
+      "category": "backgrounds",
+      "cssVar": "--tex-organic-waves",
+      "targets": ["page-background", "operational"],
+      "defaultOpacity": 0.45,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "soft-marble",
+      "name": "Soft Marble",
+      "category": "backgrounds",
+      "cssVar": "--tex-soft-marble",
+      "targets": ["page-background"],
+      "defaultOpacity": 0.5,
+      "enabled": true,
+      "license": "Original project asset"
+    },
+    {
+      "id": "abstract-emerald",
+      "name": "Abstract Emerald",
+      "category": "backgrounds",
+      "cssVar": "--tex-abstract-emerald",
+      "targets": ["page-background", "operational"],
+      "defaultOpacity": 0.55,
+      "enabled": true,
+      "license": "Original project asset"
+    }
+  ]
+}
