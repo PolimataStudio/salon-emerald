@@ -98,13 +98,19 @@ export function renderOnboarding(root, { user }) {
     return h('div', {},
       h('h2', { style:{ marginBottom:'var(--s-4)' } }, 'Equipe'),
       list,
-      h('button', { class:'btn btn--secondary btn--sm', type:'button', style:{ marginTop:'var(--s-3)' }, onClick:() => {
+            h('button', { class:'btn btn--secondary btn--sm', type:'button', style:{ marginTop:'var(--s-3)' }, onClick:() => {
+        if (state.data.team.length >= 1) {
+          toastError('O plano de teste permite até 1 profissional. Escolha um plano para adicionar mais.');
+          return;
+        }
         const nameRaw = prompt('Nome da profissional');
         const name = String(nameRaw || '').trim();
         if (!name) return;
         state.data.team.push({ name });
         renderList();
-      } }, '+ Adicionar profissional')
+      } }, '+ Adicionar profissional'),
+      h('p', { style:{ fontSize:'12px', color:'var(--salon-muted)', marginTop:'var(--s-2)' } },
+        'Plano de teste: até 1 profissional. Serviços ilimitados.')
     );
   }
   function stepLink() {
@@ -131,6 +137,11 @@ export function renderOnboarding(root, { user }) {
         const { data: sess } = await sb.auth.getSession();
         const userId = sess?.session?.user?.id;
         if (!userId) throw new Error('Sessão inválida.');
+
+        // 0) Validação local da equipe (trial = 1 profissional)
+        if (state.data.team.length > 1) {
+          throw new Error('O plano de teste permite até 1 profissional. Remova os adicionais antes de concluir.');
+        }
 
         // 1) Validação local dos serviços (evita 400 no banco)
         for (const s of state.data.services) {
