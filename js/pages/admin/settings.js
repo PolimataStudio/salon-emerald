@@ -2,6 +2,7 @@ import { h, mount } from '../../utils/dom.js';
 import { getSupabase } from '../../core/supabase.js';
 import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
+import { openModal } from '../../components/modal.js';
 import { slugify } from '../../utils/validation.js';
 import { publicBookingUrl } from '../../utils/url.js';
 import { config } from '../../config.js';
@@ -395,8 +396,8 @@ function openSupportModal({ tenant, user, onCreated }) {
       ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(data.created_at))
       : nowFormatted;
 
-    const waRaw = String(config.SUPPORT_WHATSAPP || '').replace(/\D/g, '');
-    const mail = String(config.SUPPORT_EMAIL || '').trim();
+    const waRaw = String(config.SUPPORT_WHATSAPP || '5584988164322').replace(/\D/g, '');
+    const mail = String(config.SUPPORT_EMAIL || 'msstore.msi19@gmail.com').trim();
 
     const waMsg = [
       'Olá, suporte Emerald! Abri um chamado.',
