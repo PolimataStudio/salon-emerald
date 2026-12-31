@@ -1,31 +1,88 @@
-/* Emerald Salon — Design tokens
-   Conceito: EMERALD BEAUTY TECHNOLOGY
-   Fontes carregadas em index.html (Plus Jakarta Sans + Fraunces).
+/* Emerald Salon — Design tokens v3
+   Camada tenant: defaults = Emerald Signature.
+   O theme-engine sobrescreve todas as variáveis em runtime (só em #/app/*). */
 
-   Camada tenant: as --tenant-* são sobrescritas em runtime pelo theme-engine.js
-   (Emerald Studio). Os defaults abaixo equivalem ao preset Emerald Original. */
-
-/* ========== TENANT LAYER (defaults = Emerald Original) ========== */
 :root {
+  /* ===== TENANT LAYER — defaults Emerald Signature ===== */
   --tenant-primary: #286354;
   --tenant-primary-2: #2F6D5C;
-  --tenant-primary-deep: #1E4A40;
+  --tenant-primary-deep: #173F38;
   --tenant-secondary: #A9BDAF;
   --tenant-accent: #C9AE8B;
-  --tenant-background: #F8F5F0;
+  --tenant-background: #F5F6F1;
   --tenant-surface: #FFFFFF;
-  --tenant-text: #333632;
+  --tenant-text: #303A35;
   --tenant-border: #E6DFD5;
+
+  /* Sidebar */
+  --sidebar-bg: radial-gradient(140% 45% at 50% 0%, rgba(47,109,92,.40) 0%, rgba(47,109,92,0) 60%), linear-gradient(160deg, #0F231E 0%, #173F38 55%, #0B1F17 100%);
+  --sidebar-text: #F5F6F1;
+  --sidebar-text-muted: rgba(245,246,241,.65);
+  --sidebar-icon: rgba(245,246,241,.72);
+  --sidebar-border: rgba(255,255,255,.08);
+  --sidebar-item-hover: rgba(255,255,255,.08);
+  --sidebar-item-active: linear-gradient(180deg, #286354 0%, #173F38 100%);
+  --sidebar-item-active-text: #FFFFFF;
+  --sidebar-item-active-icon: #FFFFFF;
+
+  /* Header */
+  --header-bg: rgba(255,255,255,.65);
+  --header-text: #303A35;
+  --header-border: #E6DFD5;
+
+  /* Surfaces & text */
+  --surface-secondary: #F8F5F0;
+  --surface-elevated: #FFFFFF;
+  --surface-hover: #F0F1EC;
+  --text-secondary: #5E6F67;
+  --text-muted: #858A84;
+
+  /* Buttons */
+  --btn-primary-bg: radial-gradient(120% 130% at 20% 0%, rgba(201,174,139,.30) 0%, rgba(201,174,139,0) 45%), linear-gradient(180deg, #2F6D5C 0%, #1E4A40 100%);
+  --btn-primary-text: #FFFFFF;
+  --btn-primary-hover: radial-gradient(120% 130% at 20% 0%, rgba(201,174,139,.38) 0%, rgba(201,174,139,0) 45%), linear-gradient(180deg, #357E6B 0%, #286354 100%);
+  --btn-secondary-text: #173F38;
+  --btn-border: #E6DFD5;
+
+  /* Inputs */
+  --input-bg: #FFFFFF;
+  --input-placeholder: #A8A096;
+  --input-focus: #286354;
+
+  /* Operational */
+  --op-bg: radial-gradient(60% 40% at 50% 0%, rgba(47,109,92,.38) 0%, rgba(47,109,92,0) 60%), linear-gradient(160deg, #0F231E 0%, #173F38 55%, #0B1F17 100%);
+  --op-surface: rgba(255,255,255,.04);
+  --op-text: #FFFFFF;
+  --op-text-muted: rgba(255,255,255,.65);
+  --op-accent: #E8D4A6;
+  --op-border: rgba(255,255,255,.08);
+
+  /* Table */
+  --table-header-bg: #FAF8F5;
+  --table-row-alt: #FAF8F5;
+  --table-row-hover: #F0F1EC;
+
+  /* Charts */
+  --chart-1: #286354; --chart-2: #A9BDAF; --chart-3: #C9AE8B;
+  --chart-4: #D6AAA2; --chart-5: #2563A6; --chart-6: #B7791F;
+
+  /* Misc */
+  --overlay: rgba(23,63,56,.42);
+  --modal-bg: rgba(255,255,255,.92);
+  --focus-ring: rgba(40,99,84,.28);
+  --shadow-sm: 0 2px 8px rgba(23,63,56,.06);
+  --shadow-md: 0 10px 28px rgba(23,63,56,.08);
+  --shadow-lg: 0 20px 48px rgba(23,63,56,.14);
 }
 
-/* ========== BRAND · EMERALD BEAUTY TECHNOLOGY ========== */
+/* ========== ALIASES — mantêm o resto do CSS funcionando ========== */
 :root {
   --emerald-deep: var(--tenant-primary-deep);
   --emerald-deep-2: var(--tenant-primary-deep);
   --emerald: var(--tenant-primary);
   --emerald-2: var(--tenant-primary-2);
   --emerald-soft: var(--tenant-primary-2);
-  --emerald-glint: #4A8573;
+  --emerald-glint: var(--tenant-primary-2);
 
   --sage: var(--tenant-secondary);
   --sage-mist: #E0E9E1;
@@ -39,19 +96,17 @@
   --warm-ivory: var(--tenant-background);
   --soft-beige: #EDE5DC;
   --graphite: var(--tenant-text);
-  --muted-gray: #858A84;
+  --muted-gray: var(--text-muted);
 
   --line-soft: var(--tenant-border);
   --line-firm: #D5CCC0;
 
-  /* Superfícies */
   --surface: var(--tenant-surface);
-  --surface-soft: #FCFAF7;
+  --surface-soft: var(--surface-secondary);
   --surface-glass: rgba(255,255,255,.72);
-  --surface-glass-strong: rgba(255,255,255,.86);
+  --surface-glass-strong: var(--modal-bg);
   --surface-border: rgba(255,255,255,.5);
 
-  /* Efeito esmeralda (derivado de primary) */
   --emerald-sheen: radial-gradient(120% 130% at 20% 0%, rgba(201,174,139,.30) 0%, rgba(201,174,139,0) 45%);
   --emerald-deep-grad: linear-gradient(180deg, var(--tenant-primary-2) 0%, var(--tenant-primary-deep) 100%);
   --emerald-soft-grad: linear-gradient(180deg, var(--tenant-primary-2) 0%, var(--tenant-primary) 100%);
@@ -59,19 +114,17 @@
   --emerald-glow-sm: 0 0 0 1px rgba(201,174,139,.18), 0 8px 20px rgba(23,63,56,.14);
   --emerald-glow-md: 0 0 0 1px rgba(201,174,139,.22), 0 14px 36px rgba(23,63,56,.22);
 
-  /* Semânticas — sempre preservadas (não sobrescritas pelo tenant) */
+  /* Semânticas — fixas (não mudam com o tema) */
   --success: #1B7F4B; --success-soft: #E6F4EC;
   --warning: #B7791F; --warning-soft: #FCF2DC;
   --danger:  #B42318; --danger-soft:  #FDECEA;
   --info:    #2563A6; --info-soft:    #E0ECF7;
   --disabled: #A8B3AD;
 
-  /* Neutros */
   --n-0: #FFFFFF; --n-50: #FAF8F5; --n-100: #F4F1EC; --n-200: #E8E3DB;
   --n-300: #CFC7BC; --n-400: #A8A096; --n-500: #7A726B; --n-600: #5A534E;
   --n-700: #3E3833; --n-800: #2A2623; --n-900: #1A1816; --n-1000: #0F0E0D;
 
-  /* Aliases legados */
   --salon-ink: var(--graphite);
   --salon-emerald: var(--emerald);
   --salon-emerald-dark: var(--emerald-deep);
@@ -79,48 +132,34 @@
   --salon-ivory: var(--warm-ivory);
   --salon-surface: var(--surface);
   --salon-line: var(--line-soft);
-  --salon-muted: var(--muted-gray);
+  --salon-muted: var(--text-muted);
 
-  /* Tipografia */
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Fraunces", Georgia, "Times New Roman", serif;
   --fs-xs: 11px; --fs-sm: 13px; --fs-base: 15px; --fs-md: 17px;
   --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 30px; --fs-3xl: 40px; --fs-4xl: 52px;
   --lh-tight: 1.15; --lh-snug: 1.3; --lh-normal: 1.6; --lh-relaxed: 1.75;
 
-  /* Espaçamento */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
   --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px; --s-20: 80px;
 
-  /* Raios */
   --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 22px; --r-2xl: 28px; --r-pill: 999px;
 
-  /* Sombras */
   --sh-xs: 0 1px 2px rgba(23,63,56,.06);
-  --sh-sm: 0 2px 8px rgba(23,63,56,.06);
-  --sh-md: 0 10px 28px rgba(23,63,56,.08);
-  --sh-lg: 0 20px 48px rgba(23,63,56,.14);
+  --sh-sm: var(--shadow-sm);
+  --sh-md: var(--shadow-md);
+  --sh-lg: var(--shadow-lg);
   --sh-xl: 0 32px 72px rgba(23,63,56,.18);
-  --sh-focus: 0 0 0 3px rgba(40,99,84,.28), 0 0 0 1px rgba(40,99,84,.55);
+  --sh-focus: 0 0 0 3px var(--focus-ring), 0 0 0 1px var(--tenant-primary);
 
-  /* Glass */
-  --glass-blur: 18px;
-  --glass-blur-soft: 10px;
-  --glass-blur-strong: 24px;
+  --glass-blur: 18px; --glass-blur-soft: 10px; --glass-blur-strong: 24px;
 
-  /* Layout */
-  --header-h: 64px;
-  --sidebar-w: 244px;
-  --sidebar-w-collapsed: 72px;
-  --mobile-nav: 64px;
-  --content-max: 1440px;
+  --header-h: 64px; --sidebar-w: 244px; --sidebar-w-collapsed: 72px;
+  --mobile-nav: 64px; --content-max: 1440px;
 
-  /* Motion */
   --t-fast: 180ms; --t-normal: 260ms; --t-slow: 380ms;
-  --ease: cubic-bezier(.2,.8,.2,1);
-  --ease-out: cubic-bezier(.16,1,.3,1);
+  --ease: cubic-bezier(.2,.8,.2,1); --ease-out: cubic-bezier(.16,1,.3,1);
 
-  /* Z-index */
   --z-dropdown: 100; --z-sticky: 200; --z-overlay: 300;
   --z-modal: 400; --z-toast: 500; --z-backdrop: 0;
 }
@@ -129,15 +168,10 @@
   :root { --t-fast: 0ms; --t-normal: 0ms; --t-slow: 0ms; }
 }
 
-/* ========== GOLD — eco do ouro da marca (uso contido) ========== */
+/* ========== GOLD (eco do ouro da marca) ========== */
 :root {
-  --gold-1: #E8D4A6;
-  --gold-2: #D4B98B;
-  --gold-3: #B8996A;
-  --gold-4: #8F7448;
+  --gold-1: #E8D4A6; --gold-2: #D4B98B; --gold-3: #B8996A; --gold-4: #8F7448;
   --gold-sheen: linear-gradient(135deg, #F6EACD 0%, #E3CA9C 28%, #C9AE8B 55%, #B8996A 78%, #F1E1BC 100%);
-  --gold-soft: rgba(201,174,139,.22);
-  --gold-line: rgba(201,174,139,.32);
-  --gold-glow-sm: 0 0 10px rgba(201,174,139,.55);
-  --gold-glow-md: 0 0 22px rgba(201,174,139,.38);
+  --gold-soft: rgba(201,174,139,.22); --gold-line: rgba(201,174,139,.32);
+  --gold-glow-sm: 0 0 10px rgba(201,174,139,.55); --gold-glow-md: 0 0 22px rgba(201,174,139,.38);
 }
