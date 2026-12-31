@@ -312,7 +312,7 @@ function openSupportModal({ tenant, user, onCreated }) {
         h('label', { class: 'field__label' }, 'Informação de contato adicional (opcional)'),
         h('input', { class: 'input', name: 'contactExtra', value: values.contactExtra, placeholder: 'Telefone, e-mail alternativo, etc.' })
       ),
-      h('div', { style: { display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end', marginTop: 'var(--s-4)' } },
+        h('div', { style: { display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end', marginTop: 'var(--s-4)', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn--secondary', type: 'button', onClick: close }, 'Cancelar'),
         h('button', {
           class: 'btn btn--primary', type: 'submit'
@@ -402,7 +402,7 @@ function openSupportModal({ tenant, user, onCreated }) {
           ? h('div', { class: 'support-review__row' }, h('span', {}, 'Contato adicional'), h('span', {}, values.contactExtra))
           : null
       ),
-      h('div', { style: { display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end', marginTop: 'var(--s-4)' } },
+        h('div', { style: { display: 'flex', gap: 'var(--s-2)', justifyContent: 'flex-end', marginTop: 'var(--s-4)', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn--secondary', type: 'button', onClick: () => renderStep1() }, 'Voltar'),
         confirmBtn
       )

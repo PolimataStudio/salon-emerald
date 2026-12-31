@@ -125,10 +125,10 @@ export async function renderReports(root, { user }) {
         h('div', { class: 'page-head' },
           h('div', {}, h('h2', { style: { margin: 0 } }, 'Relatórios e BI'),
             h('p', { style: { margin: '4px 0 0', color: 'var(--salon-muted)', fontSize: '13px' } }, 'Indicadores, gráficos e extrato financeiro.')),
-          h('div', { style: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center' } },
-            eyeToggle(() => renderReports(root, { user })),
-            h('button', { class: 'btn btn--secondary btn--sm', onClick: exportTXT }, 'Exportar TXT'),
-            h('button', { class: 'btn btn--secondary btn--sm', onClick: () => window.print() }, 'Exportar PDF (imprimir)'))
+          h('div', { style: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap' } },
+      eyeToggle(() => renderReports(root, { user })),
+      h('button', { class: 'btn btn--secondary btn--sm', onClick: exportTXT }, 'Exportar TXT'),
+      h('button', { class: 'btn btn--secondary btn--sm', onClick: () => window.print() }, 'Exportar PDF (imprimir)'))
         ),
         filtersBar, tabsBar, content
       ),
@@ -183,10 +183,11 @@ export async function renderReports(root, { user }) {
     const top = Array.from(byService.entries()).map(([sid, d]) => ({ name: (services || []).find(s => s.id === sid)?.name || '—', ...d }))
       .sort((a, b) => b.total - a.total).slice(0, 10);
     return h('div', { class: 'card' }, h('h3', {}, 'Top serviços'),
-      top.length ? h('table', { class: 'table', style: { marginTop: 'var(--s-3)' } },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Serviço'), h('th', {}, 'Qtd'), h('th', {}, 'Receita'))),
-        h('tbody', {}, top.map(s => h('tr', {}, h('td', {}, s.name), h('td', {}, String(s.qty)), h('td', { style: { fontWeight: 700 } }, money(s.total))))))
-        : h('p', { style: { color: 'var(--salon-muted)' } }, 'Sem dados no período.'));
+      top.length ? h('div', { class: 'table-wrap', style: { marginTop: 'var(--s-3)' } },
+  h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Serviço'), h('th', {}, 'Qtd'), h('th', {}, 'Receita'))),
+    h('tbody', {}, top.map(s => h('tr', {}, h('td', {}, s.name), h('td', {}, String(s.qty)), h('td', { style: { fontWeight: 700 } }, money(s.total)))))))
+  : h('p', { style: { color: 'var(--salon-muted)' } }, 'Sem dados no período.'));
   }
   function renderProfessionals({ itemsF, professionals, closedOrders }) {
     const byProf = new Map();
@@ -198,10 +199,11 @@ export async function renderReports(root, { user }) {
     const top = Array.from(byProf.entries()).map(([pid, d]) => ({ name: (professionals || []).find(p => p.id === pid)?.name || '—', ...d }))
       .sort((a, b) => b.total - a.total).slice(0, 10);
     return h('div', { class: 'card' }, h('h3', {}, 'Desempenho por profissional'),
-      top.length ? h('table', { class: 'table', style: { marginTop: 'var(--s-3)' } },
-        h('thead', {}, h('tr', {}, h('th', {}, 'Profissional'), h('th', {}, 'Itens'), h('th', {}, 'Receita'))),
-        h('tbody', {}, top.map(p => h('tr', {}, h('td', {}, p.name), h('td', {}, String(p.qty)), h('td', { style: { fontWeight: 700 } }, money(p.total))))))
-        : h('p', { style: { color: 'var(--salon-muted)' } }, 'Sem dados no período.'));
+      top.length ? h('div', { class: 'table-wrap', style: { marginTop: 'var(--s-3)' } },
+  h('table', { class: 'table' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Profissional'), h('th', {}, 'Itens'), h('th', {}, 'Receita'))),
+    h('tbody', {}, top.map(p => h('tr', {}, h('td', {}, p.name), h('td', {}, String(p.qty)), h('td', { style: { fontWeight: 700 } }, money(p.total)))))))
+  : h('p', { style: { color: 'var(--salon-muted)' } }, 'Sem dados no período.'));
   }
   function renderFinancial({ closedOrders, itemsF, services, professionals }) {
     return h('div', { class: 'card' }, h('h3', {}, 'Evolução financeira'),

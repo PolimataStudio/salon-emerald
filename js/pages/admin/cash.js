@@ -20,7 +20,7 @@ export async function renderCash(root, { user }) {
   const sorted = (regs || []).sort((a, b) => (b.opened_at || '').localeCompare(a.opened_at || ''));
   const current = sorted.find(r => r.status === 'open');
 
-  const headerActions = h('div', { style: { display: 'flex', gap: 'var(--s-2)' } });
+  const headerActions = h('div', { class: 'batch-toolbar' });
   if (current) {
     headerActions.appendChild(h('button', { class: 'btn btn--secondary btn--sm', onClick: () => openMovementModal({ register: current, type: 'suprimento', onSaved: () => renderCash(root, { user }) }) }, 'Suprimento'));
     headerActions.appendChild(h('button', { class: 'btn btn--secondary btn--sm', onClick: () => openMovementModal({ register: current, type: 'sangria', onSaved: () => renderCash(root, { user }) }) }, 'Sangria'));

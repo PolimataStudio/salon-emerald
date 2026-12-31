@@ -187,7 +187,7 @@ async function openOrderDetail({ order, items, services, professionals, tenantId
         drawItems(); drawTotals();
       } catch (e) { toastError(e.message || 'Falha ao adicionar.'); }
     } }, 'Adicionar');
-    selectorEl.appendChild(h('div', { style: { display: 'grid', gap: 'var(--s-2)', gridTemplateColumns: '2fr 1fr auto', marginTop: 'var(--s-4)' } }, svcSel, profSel, addBtn));
+    selectorEl.appendChild(h('div', { class: 'order-item-grid', style: { marginTop: 'var(--s-4)' } }, svcSel, profSel, addBtn));
   }
 
   drawItems(); drawSelector();
