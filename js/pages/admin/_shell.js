@@ -3,6 +3,7 @@ import { signOut } from '../../core/auth.js';
 import { navigate } from '../../router.js';
 import { getSupabase, isMock } from '../../core/supabase.js';
 import { getCurrentAppearance } from '../../core/theme-engine.js';
+import { loadPlanContext } from '../../core/plan-guard.js';
 
 const NAV = [
   { key:'dashboard',    label:'Painel',           href:'#/app/dashboard',    icon:'dashboard' },
@@ -83,6 +84,7 @@ export function appShell({ active, user, title, content, actions }) {
       class: `nav-item ${item.key === active ? 'is-active' : ''}`,
       href: item.href,
       'aria-current': item.key === active ? 'page' : null,
+      'data-nav-key': item.key,
     },
       h('span', { 'aria-hidden':'true', html: iconSvg(item.icon) }),
       h('span', {}, item.label)
@@ -164,14 +166,25 @@ export function appShell({ active, user, title, content, actions }) {
     MOBILE_KEYS.map(key => {
       const item = NAV.find(n => n.key === key);
       if (!item) return null;
-      return h('a', { class: item.key === active ? 'is-active' : '', href: item.href },
+        return h('a', { class: item.key === active ? 'is-active' : '', href: item.href, 'data-nav-key': item.key },
         h('span', { 'aria-hidden':'true', html: iconSvg(item.icon) }),
         h('span', {}, item.label)
       );
     })
   );
 
-  return h('div', { class:'app-shell' }, sidebar, h('div', { class:'app-main' }, header, main), mobileNav);
+    const root = h('div', { class:'app-shell' }, sidebar, h('div', { class:'app-main' }, header, main), mobileNav);
+
+  loadPlanContext(user).then(ctx => {
+    if (!ctx) return;
+    const allowed = new Set(ctx.features);
+    root.querySelectorAll('a[data-nav-key]').forEach(a => {
+      const k = a.getAttribute('data-nav-key');
+      if (!allowed.has(k)) a.style.display = 'none';
+    });
+  }).catch(() => {});
+
+  return root;
 }
 
 async function resolveBadge() {

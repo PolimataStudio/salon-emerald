@@ -5,6 +5,7 @@ import { emptyState } from '../../components/empty.js';
 import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
 import { publicBookingUrl } from '../../utils/url.js';
+import { loadPlanContext, canAccessFeature } from '../../core/plan-guard.js';
 
 export async function renderDashboard(root, { user }) {
   const app = root || document.getElementById('app');
@@ -13,6 +14,9 @@ export async function renderDashboard(root, { user }) {
   const { data: tenants } = await sb.from('tenants').select();
   const tenant = tenants?.[0];
   if (!tenant) { location.hash = '#/app/onboarding'; return; }
+
+  const planCtx = await loadPlanContext(user);
+  const canOperational = canAccessFeature(planCtx, 'operational');
     // Banner: usuário tem um plano escolhido mas ainda não pagou
   let intentBanner = null;
   try {
@@ -96,6 +100,8 @@ export async function renderDashboard(root, { user }) {
     h('a', { class: 'btn btn--primary', href: '#/app/operacional' }, 'Abrir tela operacional')
   );
 
+  if (!canOperational) opCard.style.display = 'none';
+
   const birthdaysCard = birthdays.length
     ? h('div', { class: 'card card--birthdays', style: { marginBottom: 'var(--s-5)' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 'var(--s-2)', marginBottom: 'var(--s-3)' } },
@@ -128,6 +134,8 @@ export async function renderDashboard(root, { user }) {
         )
       )
     : null;
+
+  if (!canOperational && birthdaysCard) birthdaysCard.style.display = 'none';
 
   const content = (bookings && bookings.length)
     ? h('div', { class: 'card' }, h('h3', {}, 'Agenda do dia'), h('p', {}, `${todayBookings.length} agendamentos para hoje.`))
