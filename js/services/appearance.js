@@ -7,7 +7,7 @@ import { THEMES, CUSTOM_BASE_ID, getThemeById, FONTS } from '../config/themes.js
 import { applyAppearanceNow, clearAppearanceNow } from '../core/theme-engine.js';
 
 export const DEFAULT_APPEARANCE = {
-  preset: 'emerald-original',
+  preset: 'emerald-signature',
   colors: { ...THEMES[0].colors },
   typography: { sans: 'plus-jakarta-sans', display: 'fraunces' },
   textures: { headings: null, buttons: null, surfaces: null, background: null },
@@ -27,9 +27,8 @@ function isHex(s) { return typeof s === 'string' && /^#[0-9a-fA-F]{6}$/.test(s);
 export function validateAppearance(input) {
   if (!input || typeof input !== 'object') throw new Error('Aparência inválida.');
 
-  const presetId = input.preset === 'custom'
-    ? 'custom'
-    : (THEMES.find(t => t.id === input.preset)?.id || 'emerald-original');
+  const mappedId = input.preset === 'custom' ? 'custom' : (THEMES.find(t => t.id === input.preset)?.id || getThemeById(input.preset).id);
+  const presetId = mappedId;
 
   const baseColors = presetId === 'custom'
     ? getThemeById(CUSTOM_BASE_ID).colors

@@ -69,7 +69,7 @@ function normalize(input) {
   const a = input;
   const op = a.operational || {};
   return {
-    preset: a.preset || 'emerald-original',
+    preset: a.preset || 'emerald-signature',
     colors: { ...base.colors, ...(a.colors || {}) },
     typography: { ...base.typography, ...(a.typography || {}) },
     textures: { ...base.textures, ...(a.textures || {}) },
@@ -138,9 +138,13 @@ export async function renderStudio(root, { user }) {
   const previewRefs = { stage: null, heading: null, topbarLogo: null, topbarUrl: null, op: null };
 
   // ==================== Preview dashboard ====================
-  function updatePreview() {
+    function updatePreview() {
     if (!previewRefs.stage) return;
     const s = previewRefs.stage;
+    // Aplica TODOS os tokens do preset selecionado (sidebar, header, surfaces, etc.)
+    const preset = getThemeById(draft.preset);
+    Object.entries(preset.tokens || {}).forEach(([k, v]) => s.style.setProperty('--' + k, v));
+    // Sobrepor com as 7 cores editadas pelo usuário
     s.style.setProperty('--tenant-primary', draft.colors.primary);
     s.style.setProperty('--tenant-primary-2', mixHex(draft.colors.primary, 0.15));
     s.style.setProperty('--tenant-primary-deep', mixHex(draft.colors.primary, -0.15));
@@ -150,6 +154,8 @@ export async function renderStudio(root, { user }) {
     s.style.setProperty('--tenant-surface', draft.colors.surface);
     s.style.setProperty('--tenant-text', draft.colors.text);
     s.style.setProperty('--tenant-border', draft.colors.border);
+    s.style.setProperty('--btn-primary-bg', `linear-gradient(180deg, ${mixHex(draft.colors.primary, 0.15)} 0%, ${mixHex(draft.colors.primary, -0.15)} 100%)`);
+    s.style.setProperty('--btn-primary-text', preset.tokens?.['btn-primary-text'] || '#fff');
 
     const sansFamily = (FONTS[draft.typography.sans] || FONTS['plus-jakarta-sans']).family;
     const displayFamily = (FONTS[draft.typography.display] || FONTS['fraunces']).family;
@@ -435,27 +441,33 @@ export async function renderStudio(root, { user }) {
   function sectionThemes() {
     return h('div', { class: 'card' },
       h('h3', {}, 'Tema base'),
-      h('p', { class: 'studio-hint' }, 'Escolha um preset. Você pode ajustar as cores individualmente depois.'),
+      h('p', { class: 'studio-hint' }, 'Dez identidades visuais completas. Cada tema altera sidebar, header, superfícies, botões, formulários, tabelas e Tela Operacional.'),
       h('div', { class: 'studio-presets' },
-        THEMES.map(t => h('button', {
-          class: 'studio-preset', type: 'button', dataset: { preset: t.id },
-          onClick: () => {
-            draft.preset = t.id;
-            draft.colors = { ...t.colors };
-            draft.typography = { ...t.typography };
-            rebuildControls(); redrawActions(); updatePreview();
-          }
-        },
-          h('div', { class: 'studio-preset__swatch' },
-            h('span', { style: { background: t.colors.primary } }),
-            h('span', { style: { background: t.colors.secondary } }),
-            h('span', { style: { background: t.colors.accent } }),
-            h('span', { style: { background: t.colors.background } }),
-            h('span', { style: { background: t.colors.surface } })
-          ),
-          h('div', { class: 'studio-preset__name' }, t.name),
-          h('div', { class: 'studio-preset__desc' }, t.description)
-        ))
+        THEMES.map(t => {
+          const tk = t.tokens || {};
+          return h('button', {
+            class: 'studio-preset', type: 'button', dataset: { preset: t.id },
+            onClick: () => {
+              draft.preset = t.id;
+              draft.colors = { ...t.colors };
+              draft.typography = { ...t.typography };
+              rebuildControls(); redrawActions(); updatePreview();
+            }
+          },
+            h('div', { class: 'theme-mini' },
+              h('div', { class: 'theme-mini__sidebar', style: { background: tk['sidebar-bg'] } }),
+              h('div', { class: 'theme-mini__content', style: { background: tk['tenant-background'] } },
+                h('div', { class: 'theme-mini__bar', style: { background: tk['tenant-surface'], border: `1px solid ${tk['tenant-border']}` } }),
+                h('div', { class: 'theme-mini__btn', style: { background: tk['tenant-primary'] } })
+              )
+            ),
+            h('div', { class: 'studio-preset__name' },
+              t.name,
+              t.mode === 'dark' ? h('span', { class: 'studio-preset__mode' }, 'Dark') : null
+            ),
+            h('div', { class: 'studio-preset__desc' }, t.description)
+          );
+        })
       )
     );
   }
@@ -787,7 +799,15 @@ export async function renderStudio(root, { user }) {
     previewRefs.topbarLogo = topbarLogo;
     previewRefs.topbarUrl = topbarUrl;
 
-    const stage = h('div', { class: 'studio-stage' },
+        const stage = h('div', { class: 'studio-stage' },
+      h('div', { class: 'studio-stage__sidebar' },
+        h('div', { class: 'studio-stage__nav-dot' }),
+        h('div', { class: 'studio-stage__nav-dot studio-stage__nav-dot--active' }),
+        h('div', { class: 'studio-stage__nav-dot' }),
+        h('div', { class: 'studio-stage__nav-dot' }),
+        h('div', { class: 'studio-stage__nav-dot' })
+      ),
+      h('div', { class: 'studio-stage__main' },
       h('div', { class: 'studio-stage__topbar' },
         h('span', { class: 'studio-stage__dot' }),
         h('span', { class: 'studio-stage__dot' }),
@@ -814,7 +834,7 @@ export async function renderStudio(root, { user }) {
         h('span', {}, 'Emerald Studio'),
         h('span', {}, 'Prévia ao vivo')
       )
-    );
+    ));
     previewRefs.stage = stage;
 
     previewEl.appendChild(label);
