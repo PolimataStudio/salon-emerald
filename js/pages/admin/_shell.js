@@ -20,7 +20,6 @@ const NAV = [
   { key:'settings',     label:'Configurações',    href:'#/app/configuracoes',icon:'settings' },
 ];
 
-// Ícones SVG inline — estilo Lucide (traço 1.8, cantos arredondados)
 const ICONS = {
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -34,6 +33,8 @@ const ICONS = {
   chart: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
   card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  x: '<path d="M18 6L6 18M6 6l12 12"/>',
 };
 
 const MOBILE_KEYS = ['dashboard', 'agenda', 'orders', 'clients'];
@@ -60,15 +61,9 @@ function badge(text, kind) {
     }, text);
   }
   if (kind === 'expired') {
-    return h('div', {
-      class: 'badge badge--cancelled',
-      style: BADGE_STYLE
-    }, text);
+    return h('div', { class: 'badge badge--cancelled', style: BADGE_STYLE }, text);
   }
-  return h('div', {
-    class: 'badge badge--pending',
-    style: BADGE_STYLE
-  }, text);
+  return h('div', { class: 'badge badge--pending', style: BADGE_STYLE }, text);
 }
 
 function iconSvg(name) {
@@ -79,6 +74,35 @@ const PRODUCT_LOGO = './assets/logo/salon-emerald.svg';
 const PRODUCT_NAME = 'Emerald Salon';
 
 export function appShell({ active, user, title, content, actions }) {
+  const handleSignOut = async () => { await signOut(); navigate('/'); };
+
+  // ==================== Brand (tenant ou produto) ====================
+  const appearance = getCurrentAppearance();
+  const brand = appearance?.branding || {};
+  const customLogo = brand.logoDarkUrl || brand.logoUrl || brand.symbolUrl || null;
+  const logoSrc = customLogo || PRODUCT_LOGO;
+  const brandName = brand.displayName || PRODUCT_NAME;
+
+  const imgAttrs = { src: logoSrc, alt: '' };
+  if (customLogo) {
+    imgAttrs.style = {
+      height: '32px', width: 'auto', maxWidth: '120px',
+      objectFit: 'contain', objectPosition: 'left center', borderRadius: '4px',
+    };
+    imgAttrs.onError = (e) => {
+      const t = e.target;
+      if (t.src && !t.src.endsWith('salon-emerald.svg')) {
+        t.src = PRODUCT_LOGO;
+        t.style.cssText = '';
+      }
+    };
+  }
+  const strongAttrs = {};
+  if (customLogo) {
+    strongAttrs.style = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '120px' };
+  }
+
+  // ==================== Sidebar ====================
   const nav = h('nav', { class:'sidebar__nav', 'aria-label':'Navegação principal' },
     NAV.map(item => h('a', {
       class: `nav-item ${item.key === active ? 'is-active' : ''}`,
@@ -91,60 +115,14 @@ export function appShell({ active, user, title, content, actions }) {
     ))
   );
 
-  const foot = h('div', { class:'sidebar__foot' },
+  const sidebarFoot = h('div', { class:'sidebar__foot' },
     h('div', { style:{ marginBottom:'var(--s-2)', opacity:.75, wordBreak:'break-all' } }, user?.email || ''),
     h('button', {
       class:'btn btn--tertiary btn--sm',
       style:{ color:'#fff', padding:0, height:'auto' },
-      onClick: async () => { await signOut(); navigate('/'); }
+      onClick: handleSignOut
     }, 'Sair')
   );
-
-  if (isMock()) {
-    foot.insertBefore(badge('Modo demo', 'pending'), foot.firstChild);
-  } else {
-    resolveBadge()
-      .then(b => { if (b) foot.insertBefore(b, foot.firstChild); })
-      .catch(() => {});
-  }
-
-  // ==================== Brand (tenant ou produto) ====================
-  // Preferência: logoDarkUrl (versão clara para fundos escuros) > logoUrl > symbolUrl > produto.
-  // Como o sidebar é escuro, o "dark logo" é o mais adequado quando existe.
-  const appearance = getCurrentAppearance();
-  const brand = appearance?.branding || {};
-  const customLogo = brand.logoDarkUrl || brand.logoUrl || brand.symbolUrl || null;
-  const logoSrc = customLogo || PRODUCT_LOGO;
-  const brandName = brand.displayName || PRODUCT_NAME;
-
-  const imgAttrs = { src: logoSrc, alt: '' };
-  if (customLogo) {
-    imgAttrs.style = {
-      height: '32px',
-      width: 'auto',
-      maxWidth: '120px',
-      objectFit: 'contain',
-      objectPosition: 'left center',
-      borderRadius: '4px',
-    };
-    imgAttrs.onError = (e) => {
-      const target = e.target;
-      if (target.src && !target.src.endsWith('salon-emerald.svg')) {
-        target.src = PRODUCT_LOGO;
-        target.style.cssText = '';
-      }
-    };
-  }
-
-  const strongAttrs = {};
-  if (customLogo) {
-    strongAttrs.style = {
-      overflow: 'hidden',
-      textOverflow: 'ellipsis',
-      whiteSpace: 'nowrap',
-      maxWidth: '120px',
-    };
-  }
 
   const sidebar = h('aside', { class:'sidebar' },
     h('a', { class:'sidebar__brand', href:'#/app/dashboard' },
@@ -152,10 +130,110 @@ export function appShell({ active, user, title, content, actions }) {
       h('strong', strongAttrs, brandName)
     ),
     nav,
-    foot
+    sidebarFoot
   );
 
+  // ==================== Drawer mobile ====================
+  const drawerOverlay = h('div', {
+    class:'mobile-drawer-overlay',
+    id:'mobile-drawer-overlay',
+    onClick: () => closeDrawer()
+  });
+
+  const drawerCloseBtn = h('button', {
+    class:'mobile-drawer__close',
+    type:'button',
+    'aria-label':'Fechar menu',
+    onClick: () => closeDrawer()
+  }, h('span', { 'aria-hidden':'true', html: iconSvg('x') }));
+
+  const drawerNav = h('nav', {
+    class:'mobile-drawer__nav',
+    'aria-label':'Menu principal'
+  },
+    NAV.map(item => h('a', {
+      class: `mobile-drawer__item ${item.key === active ? 'is-active' : ''}`,
+      href: item.href,
+      'aria-current': item.key === active ? 'page' : null,
+      'data-nav-key': item.key,
+      onClick: () => closeDrawer()
+    },
+      h('span', { 'aria-hidden':'true', html: iconSvg(item.icon) }),
+      h('span', {}, item.label)
+    ))
+  );
+
+  const drawerFoot = h('div', { class:'mobile-drawer__foot' },
+    h('div', { style:{ marginBottom:'var(--s-2)', opacity:.75, wordBreak:'break-all', fontSize:'11px' } }, user?.email || ''),
+    h('button', {
+      class:'btn btn--tertiary btn--sm',
+      style:{ color:'#fff', padding:0, height:'auto' },
+      onClick: handleSignOut
+    }, 'Sair')
+  );
+
+  const drawer = h('aside', {
+    class:'mobile-drawer',
+    id:'mobile-drawer',
+    'aria-hidden':'true',
+    'aria-label':'Menu principal'
+  },
+    h('div', { class:'mobile-drawer__head' },
+      h('a', { class:'mobile-drawer__brand', href:'#/app/dashboard', onClick: () => closeDrawer() },
+        h('img', { src: logoSrc, alt: '' }),
+        h('strong', {}, brandName)
+      ),
+      drawerCloseBtn
+    ),
+    drawerNav,
+    drawerFoot
+  );
+
+  // ==================== Hamburger ====================
+  const hamburgerBtn = h('button', {
+    class:'hamburger-btn',
+    type:'button',
+    'aria-label':'Abrir menu',
+    'aria-expanded':'false',
+    'aria-controls':'mobile-drawer',
+    onClick: () => openDrawer()
+  }, h('span', { 'aria-hidden':'true', html: iconSvg('menu') }));
+
+  function openDrawer() {
+    drawerOverlay.classList.add('is-open');
+    drawer.classList.add('is-open');
+    drawer.setAttribute('aria-hidden', 'false');
+    hamburgerBtn.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('is-drawer-open');
+    requestAnimationFrame(() => drawerCloseBtn.focus());
+  }
+  function closeDrawer() {
+    if (!drawer.classList.contains('is-open')) return;
+    drawerOverlay.classList.remove('is-open');
+    drawer.classList.remove('is-open');
+    drawer.setAttribute('aria-hidden', 'true');
+    hamburgerBtn.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('is-drawer-open');
+    if (hamburgerBtn.isConnected) hamburgerBtn.focus();
+  }
+
+  // Fecha com ESC (defensivo contra drawer desconectado após troca de rota)
+  const onKeyDown = (e) => {
+    if (!drawer.isConnected) return;
+    if (e.key === 'Escape' && drawer.classList.contains('is-open')) closeDrawer();
+  };
+  document.addEventListener('keydown', onKeyDown);
+
+  // Fecha em qualquer mudança de rota
+  const onHashChange = () => {
+    if (!drawer.isConnected) return;
+    if (drawer.classList.contains('is-open')) closeDrawer();
+  };
+  window.addEventListener('hashchange', onHashChange);
+
+  // ==================== Header + Main + Mobile nav ====================
   const header = h('header', { class:'app-header' },
+    hamburgerBtn,
     h('h1', {}, title || ''),
     h('div', { style:{ display:'flex', gap:'var(--s-2)', alignItems:'center' } }, actions || null)
   );
@@ -166,15 +244,40 @@ export function appShell({ active, user, title, content, actions }) {
     MOBILE_KEYS.map(key => {
       const item = NAV.find(n => n.key === key);
       if (!item) return null;
-        return h('a', { class: item.key === active ? 'is-active' : '', href: item.href, 'data-nav-key': item.key },
+      return h('a', {
+        class: item.key === active ? 'is-active' : '',
+        href: item.href,
+        'data-nav-key': item.key
+      },
         h('span', { 'aria-hidden':'true', html: iconSvg(item.icon) }),
         h('span', {}, item.label)
       );
     })
   );
 
-    const root = h('div', { class:'app-shell' }, sidebar, h('div', { class:'app-main' }, header, main), mobileNav);
+  const root = h('div', { class:'app-shell' },
+    sidebar,
+    h('div', { class:'app-main' }, header, main),
+    mobileNav,
+    drawerOverlay,
+    drawer
+  );
 
+  // ==================== Badge (demo / trial / expirado) em ambos os pés ====================
+  if (isMock()) {
+    sidebarFoot.insertBefore(badge('Modo demo', 'pending'), sidebarFoot.firstChild);
+    drawerFoot.insertBefore(badge('Modo demo', 'pending'), drawerFoot.firstChild);
+  } else {
+    resolveBadge()
+      .then(b => {
+        if (!b) return;
+        sidebarFoot.insertBefore(b.cloneNode(true), sidebarFoot.firstChild);
+        drawerFoot.insertBefore(b.cloneNode(true), drawerFoot.firstChild);
+      })
+      .catch(() => {});
+  }
+
+  // ==================== Filtro de plano (cobre sidebar, mobile-nav e drawer) ====================
   loadPlanContext(user).then(ctx => {
     if (!ctx) return;
     const allowed = new Set(ctx.features);
