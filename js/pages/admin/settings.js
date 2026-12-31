@@ -3,6 +3,7 @@ import { getSupabase } from '../../core/supabase.js';
 import { appShell } from './_shell.js';
 import { toastSuccess, toastError } from '../../components/toast.js';
 import { openModal } from '../../components/modal.js';
+import { notifySupportRequest } from '../../services/notifications.js';
 import { slugify } from '../../utils/validation.js';
 import { publicBookingUrl } from '../../utils/url.js';
 import { config } from '../../config.js';
@@ -360,8 +361,26 @@ function openSupportModal({ tenant, user, onCreated }) {
         if (data.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
         if (data.error === 'INVALID_SUBJECT') throw new Error('Assunto inválido.');
         if (data.error === 'INVALID_DESCRIPTION') throw new Error('Descrição inválida.');
-        if (data.error) throw new Error(data.error);
-        renderStep3(data);
+                if (data.error) throw new Error(data.error);
+
+        // Notificação automática por e-mail (Static Forms). Não bloqueia o registro.
+        let notified = false;
+        try {
+          notified = await notifySupportRequest({
+            protocol: data.protocol,
+            tenantName: tenant.name,
+            userName: user?.user_metadata?.name || user?.email || '',
+            userEmail: user?.email || '',
+            subject: values.subject,
+            category: labelOf(SUPPORT_CATEGORIES, values.category),
+            module: labelOf(SUPPORT_MODULES, values.module),
+            priority: labelOf(SUPPORT_PRIORITIES, values.priority),
+            description: values.description,
+            contactExtra: values.contactExtra || '',
+          });
+        } catch (_) { notified = false; }
+
+        renderStep3(data, { notified });
         onCreated?.();
       } catch (e) {
         toastError(e.message || 'Falha ao abrir chamado.');
@@ -390,8 +409,9 @@ function openSupportModal({ tenant, user, onCreated }) {
     ));
   }
 
-  function renderStep3(data) {
+    function renderStep3(data, opts = {}) {
     const protocol = data.protocol || '—';
+    const notified = !!opts.notified;
     const created = data.created_at
       ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(data.created_at))
       : nowFormatted;
@@ -434,7 +454,11 @@ function openSupportModal({ tenant, user, onCreated }) {
         }, 'Copiar protocolo'),
         h('span', { class: 'badge badge--pending' }, supportStatusLabel(data.status || 'open'))
       ),
-      h('p', { style: { fontSize: '12px', color: 'var(--salon-muted)' } }, `Registrado em ${created}`),
+            h('p', { style: { fontSize: '12px', color: 'var(--salon-muted)' } }, `Registrado em ${created}`),
+      h('p', { style: { fontSize: '12px', color: notified ? 'var(--success)' : 'var(--salon-muted)', marginTop: '-8px' } },
+        notified
+          ? 'Notificação enviada para a equipe por e-mail.'
+          : 'Chamado salvo. Se o e-mail não chegar, use o WhatsApp abaixo para falar com o suporte.'),
 
       (waUrl || mailUrl)
         ? h('div', { class: 'card', style: { marginTop: 'var(--s-4)', textAlign: 'left' } },
@@ -473,10 +497,12 @@ function openSupportModal({ tenant, user, onCreated }) {
 function trialCard(tenant) {
   const status = tenant.subscription_status || 'active';
   const base = { marginBottom: 'var(--s-5)' };
-  if (status === 'active') {
+    if (status === 'active') {
+    const planName = { essencial: 'Essencial', profissional: 'Profissional', gestao: 'Gestão' }[tenant.plan_id] || tenant.plan_id || '—';
+    const cycleName = { monthly: 'Mensal', quarterly: 'Trimestral', semiannual: 'Semestral', yearly: 'Anual' }[tenant.plan_cycle] || tenant.plan_cycle || '';
     return h('div', { class: 'card', style: base },
       h('h3', {}, 'Assinatura'),
-      h('p', { style: { color: 'var(--salon-muted)', marginTop: 'var(--s-2)' } }, 'Assinatura ativa. Obrigado por confiar no Salão Emerald.'),
+      h('p', { style: { color: 'var(--salon-muted)', marginTop: 'var(--s-2)' } }, `Assinatura ativa — Plano ${planName}${cycleName ? ' · ' + cycleName : ''}.`),
       h('div', { style: { display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' } },
         h('a', { class: 'btn btn--secondary btn--sm', href: '#/planos' }, 'Ver planos'),
         h('button', { class: 'btn btn--secondary btn--sm', onClick: () => exportTenantData(tenant) }, 'Exportar dados')
