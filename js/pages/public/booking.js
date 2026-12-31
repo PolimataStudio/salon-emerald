@@ -122,7 +122,7 @@ export function renderBookingPublic(root, { slug }) {
     }
 
     const selected = new Set(state.services.map(s => s.id));
-    const summaryEl = h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' } });
+    const summaryEl = h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', flexWrap: 'wrap', gap: 'var(--s-2)' } });
 
     function updateSummary() {
       const sel = list.filter(s => selected.has(s.id));
@@ -310,7 +310,7 @@ export function renderBookingPublic(root, { slug }) {
         h('label', { class: 'field__label' }, 'Telefone'),
         h('input', { class: 'input', name: 'phone', value: state.client.phone, onInput: e => state.client.phone = e.target.value, placeholder: '(84) 99999-0000', required: true })
       ),
-      h('div', { style: { display: 'flex', gap: 'var(--s-2)' } },
+        h('div', { style: { display: 'flex', gap: 'var(--s-2)', flexWrap: 'wrap' } },
         h('button', { class: 'btn btn--secondary', type: 'button', onClick: () => { state.step = 3; draw(); } }, 'Voltar'),
         submitBtn
       )

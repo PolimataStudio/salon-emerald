@@ -12,7 +12,7 @@ export function renderOnboarding(root, { user }) {
 
   const stepper = h('div', { class:'booking__steps', style:{ maxWidth:'520px' } }, STEPS.map(() => h('div', { class:'booking__step' })));
   const content = h('div', { class:'card', style:{ maxWidth:'620px', margin:'0 auto' } });
-  const actions = h('div', { style:{ display:'flex', justifyContent:'space-between', marginTop:'var(--s-5)' } });
+  const actions = h('div', { style:{ display:'flex', justifyContent:'space-between', marginTop:'var(--s-5)', flexWrap:'wrap', gap:'var(--s-2)' } });
 
   function render() {
     stepper.querySelectorAll('.booking__step').forEach((el, i) => { el.classList.toggle('is-done', i < state.step); el.classList.toggle('is-current', i === state.step); });
