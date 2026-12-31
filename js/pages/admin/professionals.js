@@ -82,7 +82,7 @@ export async function renderProfessionals(root, { user }) {
       onClick: handleBatchRemove
     }, pageState.selectionMode
         ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover profissional')
-        : 'Remover profissional'),
+        : 'Remover'),
     h('button', {
       class: 'btn btn--primary btn--sm',
       disabled: pageState.selectionMode,
@@ -91,7 +91,7 @@ export async function renderProfessionals(root, { user }) {
         activeCount: professionals.length,
         onSaved: () => renderProfessionals(root, { user }),
       })
-    }, 'Novo profissional')
+    }, 'Novo')
   );
 
   const body = professionals.length

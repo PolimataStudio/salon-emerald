@@ -79,12 +79,12 @@ export async function renderServices(root, { user }) {
       onClick: handleBatchRemove
     }, pageState.selectionMode
         ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover serviço')
-        : 'Remover serviço'),
+        : 'Remover'),
     h('button', {
       class: 'btn btn--primary btn--sm',
       disabled: pageState.selectionMode,
       onClick: () => openModalService({ onSaved: () => renderServices(root, { user }) })
-    }, 'Novo serviço')
+    }, 'Novo')
   );
 
   const body = services.length

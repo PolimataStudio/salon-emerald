@@ -103,13 +103,13 @@ export async function renderClients(root, { user }) {
       disabled: pageState.selectionMode && pageState.selectedIds.size === 0,
       onClick: handleBatchRemove
     }, pageState.selectionMode
-        ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover cliente')
-        : 'Remover cliente'),
+        ? (pageState.selectedIds.size ? `Remover (${pageState.selectedIds.size})` : 'Remover')
+        : 'Remover'),
     h('button', {
       class: 'btn btn--primary btn--sm',
       disabled: pageState.selectionMode,
       onClick: () => openClientModal({ onSaved: () => renderClients(root, { user }) })
-    }, 'Novo cliente')
+    }, 'Novo')
   );
 
   const body = clients.length
