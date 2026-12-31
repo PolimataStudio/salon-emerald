@@ -14,6 +14,17 @@ export function navigate(path, replace = false) {
   if (replace) location.replace(hash); else location.hash = hash;
 }
 
+let _resolve = null;
+
+export async function refreshCurrentRoute() {
+  if (!_resolve) return;
+  const scrollY = window.scrollY;
+  try {
+    await _resolve();
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, scrollY)));
+  } catch (e) { console.warn('[router] refresh', e); }
+}
+
 export function startRouter() {
   const resolve = async () => {
     const rawHash = location.hash.replace(/^#/, '') || '/';
@@ -42,6 +53,7 @@ export function startRouter() {
     }
     document.getElementById('app').innerHTML = `<div class="app-content"><div class="card"><h2>Página não encontrada</h2><a class="btn btn--primary" href="#/">Voltar ao início</a></div></div>`;
   };
+    _resolve = resolve;
   window.addEventListener('hashchange', resolve);
   window.addEventListener('DOMContentLoaded', resolve);
   if (document.readyState !== 'loading') resolve();
