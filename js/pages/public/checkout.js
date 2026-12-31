@@ -143,9 +143,13 @@ export function renderCheckout(root, { params } = {}) {
       paypal.Buttons({
         style: { shape: 'rect', color: 'gold', layout: 'vertical', label: 'subscribe' },
         createSubscription: (_data, actions) => actions.subscription.create({
-          plan_id: planId,
-          quantity: 1,
-        }),
+        plan_id: planId,
+        quantity: 1,
+        application_context: {
+        shipping_preference: 'NO_SHIPPING',
+        user_action: 'SUBSCRIBE_NOW'
+      }
+      }),
         onApprove: async (data) => {
           statusEl.innerHTML = '<div class="checkout-pending">Validando sua assinatura com o PayPal…</div>';
           try {
