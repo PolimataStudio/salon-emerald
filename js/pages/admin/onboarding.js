@@ -36,6 +36,7 @@ export function renderOnboarding(root, { user }) {
       h('p', { style:{ fontSize:'13px', color:'var(--salon-muted)' } }, 'Você poderá alterar depois nas configurações.')
     );
   }
+
   function stepHours() {
     return h('div', { class:'form' },
       h('h2', { style:{ marginBottom:'var(--s-4)' } }, 'Horário de funcionamento'),
@@ -46,6 +47,7 @@ export function renderOnboarding(root, { user }) {
       h('p', { style:{ fontSize:'13px', color:'var(--salon-muted)' } }, 'Você poderá configurar pausas e dias específicos depois.')
     );
   }
+
   function stepServices() {
     const list = h('div', { style:{ display:'flex', flexDirection:'column', gap:'var(--s-2)' } });
     const renderList = () => {
@@ -84,6 +86,7 @@ export function renderOnboarding(root, { user }) {
       } }, '+ Adicionar serviço')
     );
   }
+
   function stepTeam() {
     const list = h('div', { style:{ display:'flex', flexDirection:'column', gap:'var(--s-2)' } });
     const renderList = () => {
@@ -98,7 +101,7 @@ export function renderOnboarding(root, { user }) {
     return h('div', {},
       h('h2', { style:{ marginBottom:'var(--s-4)' } }, 'Equipe'),
       list,
-            h('button', { class:'btn btn--secondary btn--sm', type:'button', style:{ marginTop:'var(--s-3)' }, onClick:() => {
+      h('button', { class:'btn btn--secondary btn--sm', type:'button', style:{ marginTop:'var(--s-3)' }, onClick:() => {
         if (state.data.team.length >= 1) {
           toastError('O plano de teste permite até 1 profissional. Escolha um plano para adicionar mais.');
           return;
@@ -113,6 +116,7 @@ export function renderOnboarding(root, { user }) {
         'Plano de teste: até 1 profissional. Serviços ilimitados.')
     );
   }
+
   function stepLink() {
     const slug = state.data.slug || 'seu-salao';
     const url = publicBookingUrl(slug);
@@ -130,6 +134,7 @@ export function renderOnboarding(root, { user }) {
 
   async function next() {
     if (state.step === 0 && !state.data.name) { toastError('Informe o nome do salão.'); return false; }
+
     if (state.step === 4) {
       state.saving = true; render();
       try {
@@ -138,16 +143,14 @@ export function renderOnboarding(root, { user }) {
         const userId = sess?.session?.user?.id;
         if (!userId) throw new Error('Sessão inválida.');
 
-        // 0) Validação local da equipe (trial = 1 profissional)
+        // Validações locais
         if (state.data.team.length > 1) {
           throw new Error('O plano de teste permite até 1 profissional. Remova os adicionais antes de concluir.');
         }
-
-        // 1) Validação local dos serviços (evita 400 no banco)
         for (const s of state.data.services) {
           const dur = Number(s.duration_minutes);
           if (!Number.isFinite(dur) || dur < 5) {
-            throw new Error(`Serviço "${s.name}": duração inválida (${s.duration_minutes} min). Precisa ser um número ≥ 5.`);
+            throw new Error(`Serviço "${s.name}": duração inválida (${s.duration_minutes} min).`);
           }
           const price = Number(s.price);
           if (!Number.isFinite(price) || price < 0) {
@@ -155,55 +158,55 @@ export function renderOnboarding(root, { user }) {
           }
         }
 
-        // 2) Reaproveita tenant existente (permite retomar onboarding após falha parcial)
+        // Tenant existente?
         let tenant = null;
-        {
-          const { data: existing } = await sb.from('tenants').select('id, slug, settings').eq('owner_id', userId).limit(1);
-          if (existing && existing[0]) {
-            tenant = { id: existing[0].id, slug: existing[0].slug };
-            try {
-              const newSlug = state.data.slug || slugify(state.data.name);
-              await sb.from('tenants').update({
-                name: state.data.name,
-                slug: newSlug,
-                settings: {
-                  ...(existing[0].settings || {}),
-                  open: state.data.open,
-                  close: state.data.close,
-                },
-              }).eq('id', tenant.id);
-              tenant.slug = newSlug;
-            } catch (_) { /* se falhar o sync, segue com o que já existe */ }
-          }
-        }
+        const { data: existing } = await sb.from('tenants')
+          .select('id, slug, settings')
+          .eq('owner_id', userId)
+          .limit(1);
 
-        // 3) Cria tenant somente se não existir
-        if (!tenant) {
-          const { data: result, error: rpcErr } = await sb.rpc('create_tenant_for_current_user', {
-            p_name: state.data.name,
-            p_slug: state.data.slug || slugify(state.data.name),
-            p_open: state.data.open,
-            p_close: state.data.close,
-            p_interval: 30,
-          });
-          if (rpcErr) throw rpcErr;
-          if (result?.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
-          if (result?.error === 'ALREADY_HAS_TENANT') {
-            const { data: existing } = await sb.from('tenants').select('id, slug').eq('owner_id', userId).limit(1);
-            if (existing && existing[0]) tenant = { id: existing[0].id, slug: existing[0].slug };
-            else throw new Error('Sua conta já possui um salão, mas não foi possível localizá-lo.');
-          } else if (result?.error === 'SLUG_TAKEN') {
-            throw new Error('Este link público já está em uso. Escolha outro nome.');
-          } else if (result?.error) {
-            throw new Error(result.error);
-          } else {
-            tenant = { id: result.tenant_id, slug: result.slug };
-          }
+        if (existing && existing[0]) {
+          tenant = { id: existing[0].id, slug: existing[0].slug };
+          // Sincroniza dados editados
+          try {
+            const newSlug = state.data.slug || slugify(state.data.name);
+            await sb.from('tenants').update({
+              name: state.data.name,
+              slug: newSlug,
+              settings: {
+                ...(existing[0].settings || {}),
+                open: state.data.open,
+                close: state.data.close,
+              },
+            }).eq('id', tenant.id);
+            tenant.slug = newSlug;
+          } catch (_) { /* sync best-effort */ }
+        } else {
+          // Insert direto
+          const { data: inserted, error: insErr } = await sb.from('tenants')
+            .insert({
+              name: state.data.name,
+              slug: state.data.slug || slugify(state.data.name),
+              owner_id: userId,
+              segment: 'salon',
+              subscription_status: 'trial',
+              trial_ends_at: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
+              settings: {
+                open: state.data.open,
+                close: state.data.close,
+                slot_interval: 30,
+              },
+            })
+            .select('id, slug')
+            .single();
+
+          if (insErr) throw new Error(insErr.message || 'Falha ao criar estabelecimento.');
+          tenant = { id: inserted.id, slug: inserted.slug };
         }
 
         if (!tenant?.id) throw new Error('Falha ao criar estabelecimento.');
 
-        // 4) Insere serviços com erro explícito por item
+        // Serviços
         for (const s of state.data.services) {
           const { error } = await sb.from('services').insert({
             tenant_id: tenant.id,
@@ -215,7 +218,7 @@ export function renderOnboarding(root, { user }) {
           if (error) throw new Error(`Serviço "${s.name}": ${error.message || 'falha ao salvar.'}`);
         }
 
-        // 5) Insere profissionais com erro explícito por item
+        // Profissionais
         for (const p of state.data.team) {
           const { error } = await sb.from('professionals').insert({
             tenant_id: tenant.id,

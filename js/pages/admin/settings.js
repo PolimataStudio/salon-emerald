@@ -168,14 +168,32 @@ export async function renderSettings(root, { user }) {
               marginBottom: 'var(--s-2)', textTransform: 'uppercase', letterSpacing: '.04em'
             }
           }, 'Chamados recentes'),
-          h('div', { class: 'support-list' }, recentRequests.map(r =>
+                    h('div', { class: 'support-list' }, recentRequests.map(r =>
             h('div', { class: 'support-item' },
               h('div', { class: 'support-item__main' },
                 h('strong', {}, r.protocol || '—'),
                 h('span', { class: 'support-item__subject' }, r.subject || '—')
               ),
               h('div', { class: 'support-item__meta' },
-                h('span', { class: `badge badge--${supportStatusBadge(r.status)}` }, supportStatusLabel(r.status)),
+                h('span', { class: `badge badge--${supportStatusBadge(r.status)}` }, recentTicketLabel(r.status)),
+                h('button', {
+                  class: 'btn btn--secondary btn--sm',
+                  type: 'button',
+                  title: 'Marcar como resolvido',
+                  onClick: () => setSupportStatus({
+                    request: r, status: 'resolved',
+                    onDone: () => renderSettings(root, { user }),
+                  })
+                }, 'Sim'),
+                h('button', {
+                  class: 'btn btn--secondary btn--sm',
+                  type: 'button',
+                  title: 'Marcar como não resolvido',
+                  onClick: () => setSupportStatus({
+                    request: r, status: 'open',
+                    onDone: () => renderSettings(root, { user }),
+                  })
+                }, 'Não'),
                 h('span', { class: 'support-item__date' },
                   r.created_at
                     ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(r.created_at))
@@ -195,7 +213,8 @@ export async function renderSettings(root, { user }) {
       h('div', { style: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap', marginTop: 'var(--s-3)' } },
         h('code', {
           style: {
-            background: 'var(--n-100)', padding: 'var(--s-2) var(--s-3)',
+            background: 'var(--surface-secondary)', color: 'var(--salon-ink)',
+            padding: 'var(--s-2) var(--s-3)',
             borderRadius: 'var(--r-md)', fontSize: '13px', wordBreak: 'break-all', flex: '1 1 320px'
           }
         }, bookingUrl),
@@ -241,6 +260,41 @@ function supportStatusLabel(s) {
 function supportStatusBadge(s) {
   const map = { open: 'pending', in_progress: 'in-progress', resolved: 'confirmed', closed: 'completed' };
   return map[s] || 'pending';
+}
+
+// Label específico para a lista de Chamados recentes
+// (o status 'open' é exibido como "Não resolvido" aqui, para deixar claro que o usuário reabriu)
+function recentTicketLabel(s) {
+  if (s === 'resolved') return 'Resolvido';
+  if (s === 'open') return 'Não resolvido';
+  if (s === 'in_progress') return 'Em andamento';
+  if (s === 'closed') return 'Fechado';
+  return s || 'Não resolvido';
+}
+
+async function setSupportStatus({ request, status, onDone }) {
+  const sb = getSupabase();
+  try {
+    const { data, error } = await sb.rpc('update_support_request_status', {
+      p_id: request.id || null,
+      p_protocol: request.protocol || null,
+      p_status: status,
+    });
+    if (error) throw new Error(error.message);
+    if (data?.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
+    if (data?.error === 'FORBIDDEN')      throw new Error('Sem permissão para atualizar este chamado.');
+    if (data?.error === 'NOT_FOUND')      throw new Error('Chamado não encontrado.');
+    if (data?.error === 'INVALID_STATUS') throw new Error('Status inválido.');
+    if (data?.error === 'MISSING_KEY')    throw new Error('Chamado sem identificador.');
+    if (data?.error) throw new Error(data.error);
+    if (!data?.ok) throw new Error('Falha ao atualizar o chamado.');
+    toastSuccess(status === 'resolved'
+      ? 'Chamado marcado como resolvido.'
+      : 'Chamado marcado como não resolvido.');
+    onDone?.();
+  } catch (e) {
+    toastError(e.message || 'Falha ao atualizar chamado.');
+  }
 }
 
 function labelOf(list, value) {
@@ -358,10 +412,20 @@ function openSupportModal({ tenant, user, onCreated }) {
         });
         if (error) throw new Error(error.message);
         if (!data) throw new Error('Resposta vazia do servidor.');
-        if (data.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
+                if (data.error === 'UNAUTHENTICATED') throw new Error('Sessão expirada. Faça login novamente.');
         if (data.error === 'INVALID_SUBJECT') throw new Error('Assunto inválido.');
         if (data.error === 'INVALID_DESCRIPTION') throw new Error('Descrição inválida.');
-                if (data.error) throw new Error(data.error);
+        if (data.error) throw new Error(data.error);
+
+        // Marca como resolvido por padrão — via RPC (RLS bloqueia UPDATE direto)
+        try {
+          const upd = await sb.rpc('update_support_request_status', {
+            p_id: null,
+            p_protocol: data.protocol,
+            p_status: 'resolved',
+          });
+          if (!upd?.error && upd?.data?.ok) data.status = 'resolved';
+        } catch (_) { /* best-effort — o usuário ainda pode marcar Sim/Não na lista */ }
 
         // Notificação automática por e-mail (Static Forms). Não bloqueia o registro.
         let notified = false;
@@ -497,12 +561,14 @@ function openSupportModal({ tenant, user, onCreated }) {
 function trialCard(tenant) {
   const status = tenant.subscription_status || 'active';
   const base = { marginBottom: 'var(--s-5)' };
-    if (status === 'active') {
+      if (status === 'active') {
     const planName = { essencial: 'Essencial', profissional: 'Profissional', gestao: 'Gestão' }[tenant.plan_id] || tenant.plan_id || '—';
     const cycleName = { monthly: 'Mensal', quarterly: 'Trimestral', semiannual: 'Semestral', yearly: 'Anual' }[tenant.plan_cycle] || tenant.plan_cycle || '';
+    const providerName = tenant.payment_provider === 'kiwify' ? 'Kiwify' : (tenant.payment_provider === 'paypal' ? 'PayPal (legado)' : null);
     return h('div', { class: 'card', style: base },
       h('h3', {}, 'Assinatura'),
-      h('p', { style: { color: 'var(--salon-muted)', marginTop: 'var(--s-2)' } }, `Assinatura ativa — Plano ${planName}${cycleName ? ' · ' + cycleName : ''}.`),
+      h('p', { style: { color: 'var(--salon-muted)', marginTop: 'var(--s-2)' } },
+        `Assinatura ativa — Plano ${planName}${cycleName ? ' · ' + cycleName : ''}${providerName ? ' · via ' + providerName : ''}.`),
       h('div', { style: { display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-3)', flexWrap: 'wrap' } },
         h('a', { class: 'btn btn--secondary btn--sm', href: '#/planos' }, 'Ver planos'),
         h('button', { class: 'btn btn--secondary btn--sm', onClick: () => exportTenantData(tenant) }, 'Exportar dados')
