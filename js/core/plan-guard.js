@@ -20,12 +20,23 @@ export async function loadPlanContext(user) {
   try {
     const sb = getSupabase();
     const { data } = await sb.from('tenants')
-      .select('plan_id, subscription_status, trial_ends_at')
+      .select('plan_id, subscription_status, trial_ends_at, subscription_current_period_end')
       .eq('owner_id', user.id).limit(1);
     const t = data?.[0];
     if (!t) return null;
     let status = t.subscription_status || 'active';
-    if (status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at) <= new Date()) status = 'expired';
+    const now = new Date();
+
+    // Trial expirado
+    if (status === 'trial' && t.trial_ends_at && new Date(t.trial_ends_at) <= now) {
+      status = 'expired';
+    }
+    // Lazy-check: assinatura ativa mas período já vencido (webhook de expiração não chegou)
+    if (status === 'active' && t.subscription_current_period_end &&
+        new Date(t.subscription_current_period_end) <= now) {
+      status = 'expired';
+    }
+
     const plan = status === 'trial' ? 'trial' : (t.plan_id || 'essencial');
     const features = PLAN_FEATURES[plan] || PLAN_FEATURES.essencial;
     _cache = { status, plan, features };

@@ -1,10 +1,7 @@
 // js/config/plans.js
 // Configuração comercial centralizada. Fonte única de verdade.
-// PayPal Plan IDs reais (conta do proprietário). NÃO modificar sem validação.
-// Ambiente: LIVE por padrão. Para Sandbox, sobrescreva com PAYPAL_ENV.
-
-export const PAYPAL_CLIENT_ID = 'BAAf5pdmp0S2d_bWUuqJ-gYbSrxogFlIkcZfm8LJ_lVn79iPYq6kBXgoWfnEEKFL022ANTV9c0oAbipSPo';
-export const PAYPAL_ENV = (window.__EMERALD_ENV__?.PAYPAL_ENV || 'live').toLowerCase();
+// Pagamento novo: Kiwify (js/config/kiwify-plans.js).
+// PayPal removido deste arquivo — assinaturas legadas usam o histórico no banco.
 
 export const PRODUCT_NAME = 'Emerald Salon — Plataforma de Gestão para Salões de Beleza';
 
@@ -15,11 +12,11 @@ export const PLANS = [
     featured: true, featuredLabel: 'Ideal para começar',
     professionalsLimit: 2,
     cta: 'Começar com o Essencial',
-    paypal: {
-      monthly:    { id: 'P-1KB32723WD4417939NMZG27I', amount: 29.90,  months: 1,  label: 'Emerald Salon — Essencial Mensal' },
-      quarterly:  { id: 'P-92T135674X165354DNMZG7DA', amount: 84.90,  months: 3,  label: 'Emerald Salon — Essencial Trimestral' },
-      semiannual: { id: 'P-59540115DJ447882NNMZHBCI', amount: 164.90, months: 6,  label: 'Emerald Salon — Essencial Semestral' },
-      yearly:     { id: 'P-1JF202933E066800ANMZHB6Y', amount: 315.90, months: 12, label: 'Emerald Salon — Essencial Anual' },
+    amounts: {
+      monthly:    29.90,
+      quarterly:  84.90,
+      semiannual: 164.90,
+      yearly:     315.90,
     },
     features: [
       'Agenda de agendamentos',
@@ -52,11 +49,11 @@ export const PLANS = [
     featured: false,
     professionalsLimit: 5,
     cta: 'Escolher Profissional',
-    paypal: {
-      monthly:    { id: 'P-47205989EU840400XNMZHC6Y', amount: 59.90,  months: 1,  label: 'Emerald Salon — Profissional Mensal' },
-      quarterly:  { id: 'P-6BD23352BW865704PNMZHD5Y', amount: 169.90, months: 3,  label: 'Emerald Salon — Profissional Trimestral' },
-      semiannual: { id: 'P-5U270733R9292340XNMZHFAY', amount: 329.90, months: 6,  label: 'Emerald Salon — Profissional Semestral' },
-      yearly:     { id: 'P-8XS0821625920653WNMZHGMI', amount: 629.90, months: 12, label: 'Emerald Salon — Profissional Anual' },
+    amounts: {
+      monthly:    59.90,
+      quarterly:  169.90,
+      semiannual: 329.90,
+      yearly:     629.90,
     },
     features: [
       'Tudo do Essencial',
@@ -90,11 +87,11 @@ export const PLANS = [
     featured: false,
     professionalsLimit: 10,
     cta: 'Conhecer o Gestão',
-    paypal: {
-      monthly:    { id: 'P-1FA61602BR7611320NMZHJVA', amount: 79.90,  months: 1,  label: 'Emerald Salon — Gestão Mensal' },
-      quarterly:  { id: 'P-70F180255U005462PNMZHKCA', amount: 224.90, months: 3,  label: 'Emerald Salon — Gestão Trimestral' },
-      semiannual: { id: 'P-21833251AE3816011NMZHKSI', amount: 439.90, months: 6,  label: 'Emerald Salon — Gestão Semestral' },
-      yearly:     { id: 'P-5K504932D9097613GNMZHK7I', amount: 839.90, months: 12, label: 'Emerald Salon — Gestão Anual' },
+    amounts: {
+      monthly:    79.90,
+      quarterly:  224.90,
+      semiannual: 439.90,
+      yearly:     839.90,
     },
     features: [
       'Tudo do Profissional',
@@ -141,7 +138,7 @@ export const FAQ = [
   { q: 'Posso cancelar minha assinatura?',
     a: 'Sim. Você pode cancelar a qualquer momento em "Minha assinatura". O acesso permanece até o final do ciclo já pago.' },
   { q: 'O pagamento é seguro?',
-    a: 'Sim. O processamento é feito pelo PayPal, com criptografia de ponta a ponta. O Emerald Salon nunca armazena dados do seu cartão.' },
+    a: 'Sim. O processamento é feito pela Kiwify, com criptografia de ponta a ponta. O Emerald Salon nunca armazena dados do seu cartão.' },
   { q: 'Qual é a diferença entre as periodicidades?',
     a: 'Os ciclos mais longos têm desconto sobre o valor mensal. O valor exibido no card é o total cobrado no período escolhido.' },
   { q: 'Preciso instalar algum programa?',
@@ -155,18 +152,13 @@ export const FAQ = [
 // Helpers
 export function getPlanById(id) { return PLANS.find(p => p.id === id) || PLANS[0]; }
 export function getCycleById(id) { return CYCLES.find(c => c.id === id) || CYCLES[0]; }
-export function getTotal(plan, cycle) { return Number(plan.paypal[cycle.id].amount); }
+export function getTotal(plan, cycle) { return Number(plan.amounts[cycle.id]); }
 export function getEquivalentMonthly(plan, cycle) { return getTotal(plan, cycle) / cycle.months; }
 export function getSavings(plan, cycle) {
-  const monthlyTotal = plan.paypal.monthly.amount * cycle.months;
+  const monthlyTotal = plan.amounts.monthly * cycle.months;
   return Math.max(0, monthlyTotal - getTotal(plan, cycle));
 }
 export function getSavingsPct(plan, cycle) {
-  const monthlyTotal = plan.paypal.monthly.amount * cycle.months;
+  const monthlyTotal = plan.amounts.monthly * cycle.months;
   return monthlyTotal ? Math.round(((monthlyTotal - getTotal(plan, cycle)) / monthlyTotal) * 100) : 0;
-}
-export function getPaypalPlanId(planId, cycleId) {
-  const p = PLANS.find(x => x.id === planId);
-  if (!p) return null;
-  return p.paypal[cycleId]?.id || null;
 }
