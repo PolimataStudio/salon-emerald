@@ -70,7 +70,7 @@ export async function renderDashboard(root, { user }) {
   const linkCard = h('div', { class: 'card', style: { marginBottom: 'var(--s-5)' } },
     h('div', { style: { fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--salon-muted)', marginBottom: 'var(--s-2)' } }, 'SEU LINK PÚBLICO DE AGENDAMENTO'),
     h('div', { style: { display: 'flex', gap: 'var(--s-2)', alignItems: 'center', flexWrap: 'wrap' } },
-      h('code', { style: { background: 'var(--n-100)', padding: 'var(--s-2) var(--s-3)', borderRadius: 'var(--r-md)', fontSize: '13px', wordBreak: 'break-all', flex: '1 1 320px' } }, bookingUrl),
+            h('code', { style: { background: 'var(--surface-secondary)', color: 'var(--salon-ink)', padding: 'var(--s-2) var(--s-3)', borderRadius: 'var(--r-md)', fontSize: '13px', wordBreak: 'break-all', flex: '1 1 320px' } }, bookingUrl),
       h('button', {
         class: 'btn btn--secondary btn--sm', onClick: async () => {
           try { await navigator.clipboard.writeText(bookingUrl); toastSuccess('Link copiado.'); }

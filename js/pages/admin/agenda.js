@@ -252,10 +252,22 @@ function openNewBooking({ services, professionals, date, tenant, onCreated, pref
             if (rpcErr) throw new Error(rpcErr.message);
             if (rpcData?.error) throw new Error(rpcData.error);
             toastSuccess('Agendamento reagendado e comanda aberta.');
-          } else {
-            const { error } = await sb.from('bookings').insert({ ...payload, status: 'confirmed', source: 'admin' });
+                    } else {
+            const { data: inserted, error } = await sb.from('bookings')
+              .insert({ ...payload, status: 'confirmed', source: 'admin' })
+              .select('id')
+              .single();
             if (error) throw new Error(error.message || 'Falha ao agendar.');
-            toastSuccess('Agendamento confirmado.');
+
+            // Abre a comanda em Atendimentos (mesma rotina do reagendamento e do Confirmar)
+            const { data: rpcData, error: rpcErr } = await sb.rpc('confirm_booking_and_open_order', { p_booking_id: inserted.id });
+            if (rpcErr) {
+              toastError('Agendamento salvo, mas a comanda não abriu. Verifique em Atendimentos.');
+            } else if (rpcData?.error) {
+              toastError(`Agendamento salvo. Comanda: ${rpcData.error}`);
+            } else {
+              toastSuccess('Agendamento confirmado e comanda aberta.');
+            }
           }
           modal.close();
           location.hash = `#/app/agenda?date=${dateStr}`;

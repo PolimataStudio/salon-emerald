@@ -192,7 +192,7 @@
   .auth__aside { display: none; }
   .section { padding: var(--s-8) 0; }
   .pub-main { padding: 0 var(--s-4); }
-  .toasts { left: var(--s-4); right: var(--s-4); bottom: calc(var(--mobile-nav) + var(--s-4) + env(safe-area-inset-bottom, 0px)); max-width: none; }
+  .toasts { bottom: calc(var(--mobile-nav) + var(--s-4) + env(safe-area-inset-bottom, 0px)); }
   .table th, .table td { padding: var(--s-2) var(--s-3); }
 }
 @media (min-width: 1440px) {
